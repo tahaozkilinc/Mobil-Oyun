@@ -48,7 +48,7 @@ Test modu: `web/config.js` icinde `testUnlockAll: 1` butun premium savaslari aca
 | web/fonts/ | Cinzel ve Inter (SIL OFL), Turkce harfler dahil |
 | bridge/native.js | Capacitor koprusu: kalici kayit, titresim, geri tusu, arka plan, RevenueCat magaza |
 | scripts/ | build-web.mjs, verify-release.mjs, serve.mjs, make-icons.mjs, make-privacy-page.mjs, bump-version.mjs |
-| tools/ | balance.js, smoke.mjs, native-sim.mjs, armies.json |
+| tools/ | balance.js, smoke.mjs, native-sim.mjs, store-shots.mjs, armies.json |
 | android/, ios/ | Capacitor 8 yerel projeleri (guvenlik ayarlari elle sertlestirildi, bkz. rehber PDF) |
 | assets/ | Simge ve acilis ekrani kaynaklari (kodla cizilir: npm run assets) |
 | .github/workflows/mobil.yml | Her push'ta test + Android APK/AAB + iOS derlemesi |
@@ -107,6 +107,7 @@ Gerekli: Node 20+ (Playwright devDependency olarak gelir; ilk kez `npx playwrigh
     node tools/smoke.mjs [--shots KLASOR] [--only id1,id2]
                                    # dist/ uzerinde 34 savas + CSP ihlali + dis istek + arayuz kontrolu
     node tools/native-sim.mjs      # sahte Android tarafiyla kopru testi (kayit, geri tusu, magaza)
+    npm run shots / shots:en       # magaza ekran goruntuleri (Play, iPhone 6.9", iPad 13") -> store-shots/
     npm run verify                 # yayin guvenlik denetimi (46 kontrol)
 
 ## 7. Bilinen durumlar

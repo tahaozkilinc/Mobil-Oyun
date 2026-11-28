@@ -27,7 +27,9 @@
     "test:balance": "node tools/balance.js",
     "version:bump": "node scripts/bump-version.mjs",
     "test:native": "node tools/native-sim.mjs",
-    "privacy:page": "node scripts/make-privacy-page.mjs"
+    "privacy:page": "node scripts/make-privacy-page.mjs",
+    "shots": "node scripts/build-web.mjs && node tools/store-shots.mjs",
+    "shots:en": "node scripts/build-web.mjs && node tools/store-shots.mjs --lang en"
   },
   "dependencies": {
     "@capacitor/android": "8.6.2",

@@ -34,3 +34,4 @@ ios/DerivedData/
 # Test ciktilari
 test-results/
 playwright-report/
+store-shots/
