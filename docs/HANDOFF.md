@@ -93,10 +93,12 @@ Test modu: `web/config.js` icinde `testUnlockAll: 1` butun premium savaslari aca
 - **Ses**: WebAudio ile sentez (dosya yok). `spot(x,z)` her sesi kameraya gore sag/sol ve uzakliga gore
   kisar/bogar; uretilmis acik alan yankisi (`impulse`) ve kompresor. Silahlar `snd.clash` (metal: uyumsuz
   kismi sesler; `wood` kalkan), `hit`, `bow`, `arrowHit`, `gun`, `fire`, `boom`, `splash`, `hoof`, `neigh`.
-  Insan sesi `voice()`: formant sentezi (testere + nefes gurultusu -> 3 bant filtre, unluler `VOW`, gurultuden
-  rastgele titreme). `snd.grunt/pain/death/yell`, `snd.cry(takim, n)` kameraya yakin askerlerden koro.
-  `ambient()` her karede kalabalik ugultusu, dortnal, deniz ve ruzgar. Butce: `sb` (efekt), `vb` (ses).
-  Milli bandolar `MUS` (mehter, turkic, viking, fife, taiko, gong ...), kameraya yakinliga gore.
+  Insan sesi `voice()`: girtlak dalgasi (`glottal`, harmonikler 1/n^p; testere/bozucu YOK, yoksa robot gibi
+  vizildar) + nefes, art arda 4 formant tepe filtresi (unluler `VOW`), gurultuden perde (jitter) ve genlik
+  (shimmer) titremesi, askere gore ses yolu uzunlugu. `snd.grunt/pain/death/yell`, `snd.cry(takim, n)` koro.
+  `ambient()`: surekli gurultu dongusu YOK (hisirti yapiyordu); uzaktaki dovuslerden ara sira bogulmus
+  bagiris/kilic, dortnal, denizde aralikli dalga. Butce: `sb` (efekt), `vb` (ses, saniyede ~4.5).
+  Milli bandolar `MUS`: her 36 saniyenin 13 saniyesinde calar (bandonun yanindaysan hep), yankili, yumusak.
 - **POV**: `placeCam` omuz ustu kamera (piyade, atli, fil, gemide yuksek takip), kare hizindan bagimsiz
   yumusatma, araziye girmez. Yonetirken (`body.ctl`) alt panel tek satira iner. Komutan yonetilirken
   sancaktarlar kanatlara acilir (SIM, yalnizca `c.ctl` iken).

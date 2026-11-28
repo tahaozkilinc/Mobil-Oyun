@@ -1543,6 +1543,7 @@ let fbi = 0, tri = 0, shake = 0, routN = 0, routT = 0, hurt = 0, kick = 0, bobT 
    - Insan sesi: formant sentezi. Ses telleri = testere dalga + nefes gurultusu; girtlak ve agiz = 3 bant filtre
      (a, e, o, u unlulari). Savas narasi, hamle "hah", yaralanma, olum cigligi, kalabalik ugultusu.
    - Butce: saniyede belirli sayida ses (sb, vb); uzaktaki ve duyulmayacak sesler hic uretilmez (telefon icin). */
+const MVOL = .75;
 let AC = null, NB = null, master = null, comp = null, rvbIn = null, muted = !!SAVE.muted, sb = 0, vb = 0, drumT = 0, drumI = 0;
 function impulse(sec, decay){
   const n = Math.floor(AC.sampleRate*sec), b = AC.createBuffer(2, n, AC.sampleRate);
@@ -1555,7 +1556,7 @@ function audioInit(){
   try {
     AC = new (window.AudioContext || window.webkitAudioContext)();
     comp = AC.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = .004; comp.release.value = .22; comp.connect(AC.destination);
-    master = AC.createGain(); master.gain.value = muted ? 0 : .55; master.connect(comp);
+    master = AC.createGain(); master.gain.value = muted ? 0 : MVOL; master.connect(comp);
     // acik alan yankisi: tum sesler kuru + yanki olarak karisir; uzaktaki ses daha cok yanki tasir
     const cv = AC.createConvolver(); cv.buffer = impulse(1.7, 3.2); rvbIn = AC.createGain(); rvbIn.gain.value = 1; const ro = AC.createGain(); ro.gain.value = .32;
     rvbIn.connect(cv); cv.connect(ro); ro.connect(master);
@@ -1597,31 +1598,49 @@ function tone(f0, f1, dur, type, vol, delay){ const o = spot(null, null, 1, .1);
 
 /* insan sesi: formant sentezi. Erkek gogus sesi; bagirirken perde ve birinci formant yukselir */
 const VOW = {a:[760, 1150, 2500], o:[560, 880, 2450], e:[560, 1800, 2550], u:[420, 950, 2300], ae:[690, 1650, 2450]};
-let shaper = null;
+// ses telleri: gercek girtlak darbesine benzeyen dalga. Harmonikler 1/n^p ile azalir (testere dalgasi 1/n: vizildar).
+// Bagirirken egim azalir (p kucuk: daha parlak), normal seste artar. Fazlar kaydirilir: duz, makine gibi bir dalga olmaz.
+const GLW = {};
+function glottal(p){
+  if (GLW[p]) return GLW[p];
+  const N = 48, re = new Float32Array(N + 1), im = new Float32Array(N + 1);
+  for (let n = 1; n <= N; n++){ const a = 1/Math.pow(n, p), ph = n*.42 + (n % 3)*.3; re[n] = a*Math.cos(ph); im[n] = a*Math.sin(ph); }
+  return (GLW[p] = AC.createPeriodicWave(re, im));
+}
+/* insan sesi: girtlak dalgasi + nefes (aspirasyon), sonra agiz ve girtlak boslugu: 4 formant tepe filtresi
+   art arda (dogal unlu zarfi). Perde ve genlik gurultuyle rastgele oynar (jitter, shimmer); her askerin
+   ses yolu uzunlugu biraz farkli (tract). Bozucu (distortion) yok: kazoo / robot vizilti olusmaz. */
 function voice(x, z, v){
-  const o = spot(x, z, v.vol || .5, v.wet == null ? .22 : v.wet, v.y); if (!o) return;
-  if (!shaper){ shaper = new Float32Array(256); for (let i = 0; i < 256; i++){ const k = i/128 - 1; shaper[i] = Math.tanh(k*2.2); } }
-  const t0 = o.t + (v.delay || 0), dur = v.dur, k = v.size || 1, f0 = v.f0/k, f1 = (v.f1 || v.f0*.8)/k;
-  const src = AC.createOscillator(); src.type = 'sawtooth';
-  src.frequency.setValueAtTime(f0*.82, t0); src.frequency.linearRampToValueAtTime(f0, t0 + Math.min(.08, dur*.2));
+  const o = spot(x, z, v.vol || .5, v.wet == null ? .3 : v.wet, v.y); if (!o) return;
+  const t0 = o.t + (v.delay || 0), dur = v.dur, k = v.size || 1, f0 = v.f0/k, f1 = (v.f1 || v.f0*.8)/k, tr = (v.tract || rv(.93, 1.07))/Math.sqrt(k);
+  const src = AC.createOscillator(); src.setPeriodicWave(glottal(v.shout ? 1.45 : 1.85));
+  src.frequency.setValueAtTime(f0*.8, t0); src.frequency.linearRampToValueAtTime(f0, t0 + Math.min(.07, dur*.2));
   if (v.peak) src.frequency.linearRampToValueAtTime(v.peak/k, t0 + dur*.45);
-  src.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
-  const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = 4.5 + Math.random()*1.5; lg.gain.value = f0*(v.vib || .008); lfo.connect(lg); lg.connect(src.frequency);
-  // gercek sesteki duzensiz titreme (jitter): yavas suzulmus gurultu perdeyi rastgele oynatir
-  const jit = AC.createBufferSource(), jf = AC.createBiquadFilter(), jg = AC.createGain(); jit.buffer = NB; jit.loop = true; jf.type = 'lowpass'; jf.frequency.value = 28; jg.gain.value = f0*(v.rough || 1.1);
+  src.frequency.exponentialRampToValueAtTime(f1, t0 + dur*.92);
+  if (v.fry) src.frequency.exponentialRampToValueAtTime(f1*.55, t0 + dur);         // sonda girtlak cizirtisi (olum)
+  // perde: hafif vibrato + yavas rastgele kayma (jitter)
+  const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = rv(4.5, 6); lg.gain.value = f0*(v.vib || .006); lfo.connect(lg); lg.connect(src.frequency);
+  const jit = AC.createBufferSource(), jf = AC.createBiquadFilter(), jg = AC.createGain(); jit.buffer = NB; jit.loop = true; jf.type = 'lowpass'; jf.frequency.value = 22; jg.gain.value = f0*(v.rough || 1.2);
   jit.connect(jf); jf.connect(jg); jg.connect(src.frequency);
-  const ws = AC.createWaveShaper(); ws.curve = shaper; const pre = AC.createGain(); pre.gain.value = v.strain || 1.2; src.connect(pre); pre.connect(ws);
-  // nefes ve hiriltili ses (rasp): gurultu de ayni girtlaktan gecer
-  const br = AC.createBufferSource(), bf = AC.createBiquadFilter(), bg = AC.createGain(); br.buffer = NB; bf.type = 'bandpass'; bf.frequency.value = 1600; bf.Q.value = .7; bg.gain.value = v.rasp || .12; br.connect(bf); bf.connect(bg);
-  const sum = AC.createGain(), env = AC.createGain(), fa = VOW[v.vow || 'a'], fb = VOW[v.vow2 || v.vow || 'a'];
-  [[1, 5.5], [.62, 8], [.3, 10]].forEach(([gn, q], i) => { const f = AC.createBiquadFilter(), fg = AC.createGain(); f.type = 'bandpass'; f.Q.value = q;
-    const sh = v.shout ? (i === 0 ? 1.12 : 1.05) : 1; f.frequency.setValueAtTime(fa[i]*sh/Math.sqrt(k), t0); f.frequency.linearRampToValueAtTime(fb[i]*sh/Math.sqrt(k), t0 + dur*.85);
-    fg.gain.value = gn; ws.connect(f); bg.connect(f); f.connect(fg); fg.connect(sum); });
-  const at = v.att || .035;
-  env.gain.setValueAtTime(.0001, t0); env.gain.exponentialRampToValueAtTime(1, t0 + at); env.gain.setValueAtTime(1, t0 + Math.max(at, dur*(v.hold || .6))); env.gain.exponentialRampToValueAtTime(.0005, t0 + dur);
-  sum.connect(env); env.connect(o.n);
-  if (v.h) nz(o, .07, 'bandpass', 1400, .5*v.h, .8, 0, .004, v.delay);    // "h" sesi: unludan once nefes patlamasi
-  [src, lfo].forEach(n => { n.start(t0); n.stop(t0 + dur + .05); }); [br, jit].forEach(n => { n.start(t0, Math.random()*.5); n.stop(t0 + dur + .05); });
+  // genlik titremesi (shimmer)
+  const am = AC.createGain(); am.gain.value = 1; const sh = AC.createBufferSource(), sf = AC.createBiquadFilter(), sg = AC.createGain(); sh.buffer = NB; sh.loop = true; sf.type = 'lowpass'; sf.frequency.value = 16; sg.gain.value = 5;
+  sh.connect(sf); sf.connect(sg); sg.connect(am.gain); src.connect(am);
+  // nefes: unlu boyunca hafif hava sesi, bagirirken daha cok
+  const br = AC.createBufferSource(), bf = AC.createBiquadFilter(), bg = AC.createGain(); br.buffer = NB; br.loop = true; bf.type = 'bandpass'; bf.frequency.value = 2200; bf.Q.value = .5; bg.gain.value = v.rasp || .25;
+  br.connect(bf); bf.connect(bg);
+  const mix = AC.createGain(); am.connect(mix); bg.connect(mix);
+  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3800*tr; lp.Q.value = .5; mix.connect(lp);
+  const fa = VOW[v.vow || 'a'], fb = VOW[v.vow2 || v.vow || 'a'], up = v.shout ? [1.1, 1.04, 1.02] : [1, 1, 1];
+  let node = lp;
+  [[0, 15, 5], [1, 12, 7], [2, 9, 9], [3, 6, 10]].forEach(([i, db, q]) => {
+    const f = AC.createBiquadFilter(); f.type = 'peaking'; f.Q.value = q; f.gain.value = db;
+    if (i < 3){ f.frequency.setValueAtTime(fa[i]*up[i]*tr, t0); f.frequency.linearRampToValueAtTime(fb[i]*up[i]*tr, t0 + dur*.8); } else f.frequency.value = 3400*tr;
+    node.connect(f); node = f; });
+  const env = AC.createGain(), at = v.att || .04, L = .16;
+  env.gain.setValueAtTime(.0001, t0); env.gain.exponentialRampToValueAtTime(L, t0 + at); env.gain.setValueAtTime(L, t0 + Math.max(at, dur*(v.hold || .55))); env.gain.exponentialRampToValueAtTime(.0003, t0 + dur);
+  node.connect(env); env.connect(o.n);
+  if (v.h) nz(o, .08, 'bandpass', 1500, .35*v.h, .7, 0, .006, v.delay);       // "h": unludan once nefes
+  [src, lfo].forEach(n => { n.start(t0); n.stop(t0 + dur + .05); }); [jit, sh, br].forEach(n => { n.start(t0, Math.random()*.6); n.stop(t0 + dur + .05); });
 }
 const rv = (a, b) => a + Math.random()*(b - a);
 const pick = a => a[Math.random()*a.length | 0];
@@ -1657,10 +1676,10 @@ const snd = {
     g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(.45, t0 + .05); g.gain.exponentialRampToValueAtTime(.0005, t0 + d);
     v.connect(bp); bp.connect(g); g.connect(o.n); v.start(t0); l.start(t0); v.stop(t0 + d + .05); l.stop(t0 + d + .05); nz(o, d*.8, 'bandpass', 1800, .35, 1.5, 900, .03); },
   // insan sesleri
-  grunt(u){ if (!u || !canVoice()) return; voice(u.x, u.z, {f0:rv(150, 190), f1:rv(105, 125), dur:rv(.16, .26), vow:pick(['a', 'ae', 'e']), vol:.9, h:1, shout:1, size:vsize(u), rasp:.2, hold:.3}); },
-  pain(u){ if (!u || !canVoice()) return; voice(u.x, u.z, {f0:rv(230, 290), peak:rv(260, 320), f1:rv(160, 190), dur:rv(.28, .42), vow:'a', vow2:'e', vol:.8, shout:1, size:vsize(u), rasp:.24, vib:.014, rough:1.6}); },
-  death(u){ if (!u || !canVoice()) return; voice(u.x, u.z, {f0:rv(240, 300), peak:rv(280, 340), f1:rv(95, 120), dur:rv(.65, .95), vow:'a', vow2:pick(['o', 'u']), vol:.9, shout:1, size:vsize(u), rasp:.32, vib:.016, rough:1.8, hold:.35}); },
-  yell(u, d){ if (!u || !canVoice()) return; voice(u.x, u.z, {f0:rv(150, 185), peak:rv(185, 230), f1:rv(130, 160), dur:d || rv(.9, 1.4), vow:'a', vow2:pick(['o', 'a', 'e']), vol:.8, shout:1, size:vsize(u), rasp:.16, att:.08, hold:.7, delay:rv(0, .35)}); },
+  grunt(u){ if (!u || !canVoice()) return; voice(u.x, u.z, {f0:rv(150, 185), f1:rv(115, 135), dur:rv(.14, .22), vow:pick(['a', 'ae', 'o']), vol:.8, h:1.2, shout:1, size:vsize(u), rasp:.28, hold:.25}); },
+  pain(u){ if (!u || !canVoice()) return; voice(u.x, u.z, {f0:rv(250, 310), peak:rv(290, 350), f1:rv(170, 200), dur:rv(.3, .45), vow:'a', vow2:pick(['e', 'ae']), vol:.75, shout:1, size:vsize(u), rasp:.3, rough:1.8}); },
+  death(u){ if (!u || !canVoice()) return; voice(u.x, u.z, {f0:rv(270, 330), peak:rv(310, 370), f1:rv(130, 160), dur:rv(.7, 1.0), vow:'a', vow2:pick(['o', 'u']), vol:.85, shout:1, size:vsize(u), rasp:.34, rough:2, hold:.3, fry:1}); },
+  yell(u, d){ if (!u || !canVoice()) return; voice(u.x, u.z, {f0:rv(185, 225), peak:rv(225, 275), f1:rv(160, 190), dur:d || rv(.9, 1.4), vow:'a', vow2:pick(['o', 'a', 'ae']), vol:.75, shout:1, size:vsize(u), rasp:.22, att:.09, hold:.65, delay:rv(0, .4)}); },
   // takim narasi: kameraya yakin askerlerden bir koro (her biri kendi yerinden duyulur)
   cry(team, n){ if (!AC || muted) return; const cp = cam.position, list = S.units.filter(u => u.team === team && u.alive && !u.s.fixed && !u.s.ship && !u.rout);
     list.sort((a, b) => Math.hypot(a.x - cp.x, a.z - cp.z) - Math.hypot(b.x - cp.x, b.z - cp.z));
@@ -1673,37 +1692,28 @@ const snd = {
   win(){ [392,494,587,784].forEach((f,i) => tone(f, f, .5, 'triangle', .18, i*.14)); },
   lose(){ [330,277,220].forEach((f,i) => tone(f, f*.97, .6, 'triangle', .16, i*.22)); }
 };
-/* ortam: savas ugultusu (uzaktan gelen bagirislar ve kalabalik), at nali, deniz, ruzgar. Her karede seviye guncellenir. */
-const AMB = {on:false};
-function ambStart(){
-  if (!AC || AMB.on) return; AMB.on = true;
-  const loop = (type, f, q) => { const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = NB; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0;
-    s.connect(fl); fl.connect(g); g.connect(master); const wg = AC.createGain(); wg.gain.value = .5; g.connect(wg); wg.connect(rvbIn); s.start(AC.currentTime, Math.random()); return {g, fl}; };
-  // kalabalik: gurultu, insan sesi formantlarindan gecince uzaktan bagiris gibi duyulur
-  AMB.crowd = [loop('bandpass', 720, 4), loop('bandpass', 1150, 5), loop('bandpass', 520, 3)];
-  AMB.wind = loop('lowpass', 380, .5); AMB.sea = loop('lowpass', 600, .6); AMB.t = 0; AMB.hoofT = 0;
-}
+/* ortam: surekli gurultu dongusu YOK (hisirti yapiyordu). Bunun yerine olaylar:
+   - uzaktaki dovuslerden ara sira bogulmus bagiris ve kilic sesi (konumlu, uzakliga gore bogulur ve yankilanir)
+   - yakindaki kosan atlardan nal sesleri
+   - denizde birkac saniyede bir yumusak dalga, ara sira ahsap gicirtisi */
+const AMB = {t:0, hoofT:0, seaT:0, farT:0};
 function ambient(dt, fighting){
-  if (!AC || muted){ if (AMB.on) ambSet(0, 0, 0); return; }
-  ambStart(); AMB.t += dt;
-  const cp = cam.position; let melee = 0, gallop = 0, gx = 0, gz = 0;
-  for (const u of S.units){ if (!u.alive || u.s.fixed || u.hidden) continue; const d = Math.hypot(u.x - cp.x, u.z - cp.z); if (d > 90) continue;
-    const w = 1/(1 + Math.pow(d/18, 1.4)); if (u.at > 0 || (u.tgt && u.tgt.alive && Math.hypot(u.tgt.x - u.x, u.tgt.z - u.z) < 3)) melee += w;
-    if (u.s.mount && (u.mv || 0) > 2.5 && d < 40){ gallop += w; if (Math.random() < .3){ gx = u.x; gz = u.z; } } }
-  const c = fighting ? Math.min(1, melee/10) : 0;
-  ambSet(c, NAVAL ? .5 : 0, phase === 'menu' ? .15 : .25);
-  // dalgalanan kalabalik: formantlar ve seviye yavasca kayar (tek bir surekli ses gibi durmaz)
-  AMB.crowd.forEach((L, i) => L.fl.frequency.setTargetAtTime([720, 1150, 520][i]*(1 + .12*Math.sin(AMB.t*(.7 + i*.37) + i)), AC.currentTime, .3));
-  // dortnal: yakindaki kosan atlarin sayisina gore nal sesleri (sag/sol konumlu)
+  if (!AC || muted) return;
+  AMB.t += dt;
+  const cp = cam.position; let melee = 0, gallop = 0, gx = 0, gz = 0; const far = [];
+  for (const u of S.units){ if (!u.alive || u.s.fixed || u.hidden) continue; const d = Math.hypot(u.x - cp.x, u.z - cp.z); if (d > 110) continue;
+    const busy = u.at > 0 || (u.tgt && u.tgt.alive && Math.hypot(u.tgt.x - u.x, u.tgt.z - u.z) < 3);
+    if (busy){ melee += 1/(1 + Math.pow(d/18, 1.4)); if (d > 14 && !u.s.ship && far.length < 40) far.push(u); }
+    if (u.s.mount && (u.mv || 0) > 2.5 && d < 40){ gallop += 1/(1 + Math.pow(d/18, 1.4)); if (Math.random() < .3){ gx = u.x; gz = u.z; } } }
+  // uzaktan gelen savas: dovus yogunluguna gore saniyede birkac olay
+  AMB.farT -= dt;
+  if (fighting && far.length && AMB.farT <= 0){ AMB.farT = rv(.12, .35)/Math.min(3, .4 + far.length*.08); const u = pick(far), r = Math.random();
+    if (r < .55){ sb++; snd.clash(u.x, u.z, Math.random() < .35); } else if (r < .8) snd.grunt(u); else snd.yell(u, rv(.5, .9)); }
+  // dortnal
   AMB.hoofT -= dt; if (gallop > .15 && AMB.hoofT <= 0){ AMB.hoofT = .09/Math.min(3, .5 + gallop); snd.hoof(gx + rv(-2, 2), gz + rv(-2, 2), .3 + Math.min(.4, gallop*.1)); }
-  // ara sira kalabaliktan ayri bir bagiris ya da ciglik
-  if (fighting && c > .15 && Math.random() < dt*c*2.2){ const near = S.units.filter(u => u.alive && !u.s.fixed && !u.s.ship && u.at > 0); if (near.length){ const u = pick(near); Math.random() < .6 ? snd.grunt(u) : snd.yell(u, rv(.5, .8)); } }
-  if (NAVAL && Math.random() < dt*.25){ const o = spot(null, null, 1, .4); if (o){ os(o, 'triangle', rv(110, 160), rv(80, 100), rv(.4, .7), .04, .2); nz(o, .5, 'bandpass', rv(300, 500), .05, 6); } }   // ahsap gicirtisi
-}
-function ambSet(crowd, sea, wind){
-  const t = AC.currentTime;
-  AMB.crowd.forEach((L, i) => L.g.gain.setTargetAtTime(crowd*[.09, .05, .07][i], t, .6));
-  AMB.sea.g.gain.setTargetAtTime(sea*.22*(1 + .4*Math.sin(AMB.t*.6)), t, .8); AMB.wind.g.gain.setTargetAtTime(wind*.05*(1 + .5*Math.sin(AMB.t*.23)), t, 1.2);
+  // deniz: dalga kabarip cekilir; surekli hisirti degil
+  if (NAVAL){ AMB.seaT -= dt; if (AMB.seaT <= 0){ AMB.seaT = rv(2.4, 4.5); const o = spot(null, null, 1, .45); if (o) nz(o, rv(2.4, 3.4), 'lowpass', rv(420, 650), .045, .7, rv(200, 280), rv(.8, 1.2)); }
+    if (Math.random() < dt*.2){ const o = spot(null, null, 1, .4); if (o){ os(o, 'triangle', rv(110, 160), rv(80, 100), rv(.4, .7), .03, .2); } } }
 }
 
 /* ---------- milli savas muzikleri ----------
@@ -1726,7 +1736,8 @@ const MUS = {
   giant:    {st:.42, drum:'D...D..TD...D...', cym:'', horn:[0], base:65, inst:'horn'}
 };
 const band = [{step:0, next:0, g:null}, {step:0, next:0, g:null}];
-function bandGain(i){ if (!band[i].g){ band[i].g = AC.createGain(); band[i].g.gain.value = 0; band[i].g.connect(master); } return band[i].g; }
+function bandGain(i){ if (!band[i].g){ const g = band[i].g = AC.createGain(); g.gain.value = 0; const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
+  g.connect(lp); lp.connect(master); const w = AC.createGain(); w.gain.value = .45; lp.connect(w); w.connect(rvbIn); } return band[i].g; }
 function vtone(dest, f, t0, dur, type, vol, opt){
   const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0);
   if (opt && opt.glide) o.frequency.exponentialRampToValueAtTime(opt.glide, t0 + dur);
@@ -1746,16 +1757,16 @@ function bandStep(m, k, t0, dest){
   if (d === 'D'){ vtone(dest, m.inst === 'horn' && m.base < 100 ? 110 : 165, t0, .32, 'sine', .9, {glide:70}); vnoise(dest, t0, .2, 'lowpass', 500, .55); vnoise(dest, t0, .03, 'highpass', 1800, .25); }
   else if (d === 'T'){ vnoise(dest, t0, .09, 'bandpass', 1100, .5, 2); vtone(dest, 340, t0, .08, 'triangle', .25, {glide:220}); }
   else if (d === 'r'){ vnoise(dest, t0, .05, 'bandpass', 2600, .35, 3); vnoise(dest, t0 + m.st/2, .05, 'bandpass', 2600, .25, 3); }
-  if (m.cym && m.cym[k % m.cym.length] === 'x') vnoise(dest, t0, .35, 'highpass', 6500, .16);
+  if (m.cym && m.cym[k % m.cym.length] === 'x') vnoise(dest, t0, .3, 'bandpass', 5200, .06, .8);
   if (m.gong && k % 32 === 0){ vtone(dest, 98, t0, 2.4, 'sine', .5, {glide:92}); vtone(dest, 233, t0, 1.8, 'triangle', .12); vnoise(dest, t0, 1.6, 'bandpass', 900, .22, 1.5); }
   if (m.inst === 'flute' && d === 'D' && k % 8 === 0) vtone(dest, 70, t0, .6, 'sine', .9, {glide:48});
   const semi = n => m.base*Math.pow(2, n/12);
   if (m.mel){ const n = m.mel[k % m.mel.length]; if (n != null){ const f = semi(n), L = m.st*.95;
-    if (m.inst === 'zurna'){ vtone(dest, f, t0, L, 'square', .11, {lp:1500, bp:1, q:1.4, vib:6.5, att:.02}); vtone(dest, f*2, t0, L, 'sawtooth', .03, {lp:2600, att:.02}); }
+    if (m.inst === 'zurna'){ vtone(dest, f, t0, L, 'sawtooth', .07, {lp:1700, vib:5.5, att:.03}); vtone(dest, f*2, t0, L, 'triangle', .025, {lp:2400, att:.03}); }
     else if (m.inst === 'fife') vtone(dest, f*2, t0, L*.9, 'triangle', .1, {vib:5, att:.015});
     else if (m.inst === 'kopuz') vtone(dest, f, t0, .35, 'triangle', .16, {lp:1800});
     else if (m.inst === 'flute'){ vtone(dest, f*2, t0, L*1.6, 'sine', .12, {vib:4.5, att:.06}); vnoise(dest, t0, L, 'bandpass', f*2, .05, 4); }
-    else if (m.inst === 'erhu') vtone(dest, f*2, t0, L*1.1, 'sawtooth', .07, {lp:1900, vib:5.5, att:.05});
+    else if (m.inst === 'erhu') vtone(dest, f*2, t0, L*1.1, 'sawtooth', .05, {lp:1600, vib:5.5, att:.06});
     else vtone(dest, f, t0, .5, 'triangle', .13, {lp:2400}); } }
   if (m.horn && k % 16 === 0) m.horn.forEach((iv, j) => vtone(dest, semi(iv)*(m.inst === 'salpinx' ? 2 : 1), t0 + j*m.st*2, m.st*7, 'sawtooth', .14, {lp:m.inst === 'salpinx' ? 1400 : 800, att:.15, vib:3}));
   if (m.bugle && k % 32 === 0) m.bugle.forEach((iv, j) => vtone(dest, semi(iv), t0 + j*m.st*2, m.st*2.2, 'triangle', .12, {lp:2500, att:.02}));
@@ -1768,9 +1779,10 @@ function bands(){
     let best = 1e9, boost = .65;
     for (const u of S.units){ if (u.team !== i || !fighter(u) || !(u.s.support || u.s.cmd)) continue;
       const gy = u.s.ship ? 0 : hY(u.x, u.z), d = Math.hypot(u.x - cp.x, gy + 2 - cp.y, u.z - cp.z), w = u.s.support ? 1 : .65; if (d/w < best){ best = d/w; boost = w; } }
-    const g = bandGain(i), on = best < 1e8;
-    const vol = on ? Math.max(.035, Math.pow(Math.max(0, 1 - best/75), 1.6)) * boost : 0;
-    g.gain.setTargetAtTime(vol*.62, now, .15);
+    const near = best < 16, cyc = (fightT + i*4) % 36, play = near || cyc < 13;
+    const g = bandGain(i), on = best < 1e8 && play;
+    const vol = on ? Math.max(.02, Math.pow(Math.max(0, 1 - best/75), 1.6)) * boost : 0;
+    g.gain.setTargetAtTime(vol*.45, now, on ? .4 : 1.2);
     if (!on) continue;
     const st = band[i]; if (st.next < now - .3) st.next = now + .05;
     while (st.next < now + .25){ bandStep(fam, st.step, st.next, g); st.step++; st.next += fam.st; }
@@ -1812,8 +1824,8 @@ S.fx.hit = (u, k, src) => {
   const nat = (window.DATA.FACTIONS[S.fac[u.team]] || {}), shielded = nat.shield && (u.type === 'piyade' || u.type === 'mizrak' || u.type === 'kahraman');
   if (k === 'kilic'){ emit(SP, u.x, y, u.z, 7, u.s.armor ? 0xfff2c0 : 0xffd27a, 4, 3, .35, 9);
     if (u.s.ship) snd.hit(u.x, u.z, false); else { const r = Math.random(); if (shielded && r < .45) snd.clash(u.x, u.z, true); else if (u.s.armor || r < .7) snd.clash(u.x, u.z); else snd.hit(u.x, u.z, false); }
-    if (src && !src.s.ship && Math.random() < .3) snd.grunt(src);
-    if (!u.s.ship && !u.s.fixed && u.hp > 0 && Math.random() < .22) snd.pain(u); }
+    if (src && !src.s.ship && Math.random() < .18) snd.grunt(src);
+    if (!u.s.ship && !u.s.fixed && u.hp > 0 && Math.random() < .14) snd.pain(u); }
   else if (k === 'ok'){ emit(SP, u.x, y, u.z, 3, 0xffe0a0, 2, 2, .25, 8); snd.arrowHit(u.x, u.z, u.s.armor || (shielded && Math.random() < .5)); }
   else if (k === 'kursun'){ emit(SP, u.x, y, u.z, 5, 0xffffff, 3, 2, .3, 8); snd.hit(u.x, u.z, u.s.armor); }
   else if (k === 'kazik'){ emit(DU, u.x, .5, u.z, 4, 0x8a6a40, 2, 1, .6, 2); snd.hit(u.x, u.z, false); if (Math.random() < .4) snd.neigh(u.x, u.z); }
@@ -1834,7 +1846,7 @@ S.fx.die = (u, kp) => {
   emit(DU, u.x, .4, u.z, 6, 0x9a8466, 2.5, 1.2, .9, -.3); if (kp > 4) emit(SP, u.x, 1, u.z, 6, 0xffcf70, 5, 4, .4, 9);
   if (u.label) u.label.visible = false;
   if (u.s.ship){ snd.boom(u.x, u.z); snd.splash(u.x, u.z); }
-  else if (u.type !== 'fil'){ if (Math.random() < (u.s.cmd ? 1 : .65)) snd.death(u); if (u.s.mount && Math.random() < .3) snd.neigh(u.x, u.z); }
+  else if (u.type !== 'fil'){ if (Math.random() < (u.s.cmd ? 1 : .45)) snd.death(u); if (u.s.mount && Math.random() < .3) snd.neigh(u.x, u.z); }
 };
 S.fx.cmdfall = u => { buzz([60,40,60]); cineT = 1.4; fovK = 7; ann(t('battle.' + cur.id + '.cmd' + u.team), 'cf'); toast(t('ui.cmdFall', {name:t('battle.' + cur.id + '.cmd' + u.team)})); shake = Math.max(shake, .4); };
 S.fx.breach = () => { if (!breached){ breached = true; toast(t('ui.breach')); shake = Math.max(shake, .6); } };
@@ -2398,7 +2410,7 @@ $('bGo').onclick = fight;
 const toMenu = () => { load(BID('malazgirt')); camReset(); setPhase('menu'); };
 $('bMenu').onclick = toMenu; $('rMenu').onclick = toMenu;
 document.addEventListener('pointerdown', () => audioInit(), {capture:true});
-$('bMute').onclick = () => { muted = !muted; if (AC) master.gain.value = muted ? 0 : .55; SAVE.muted = muted; ST.save(); applyLang(); $('bMute').classList.toggle('on', muted); };
+$('bMute').onclick = () => { muted = !muted; if (AC) master.gain.value = muted ? 0 : MVOL; SAVE.muted = muted; ST.save(); applyLang(); $('bMute').classList.toggle('on', muted); };
 document.querySelectorAll('#fig [data-s]').forEach(b => b.onclick = () => { speed = +b.dataset.s; markSpeed(); });
 const redo = () => { load(cur, snap); setPhase('deploy'); };
 $('bRe').onclick = redo; $('rEdit').onclick = redo;
@@ -2502,7 +2514,7 @@ function frame(now){
   const rdt = Math.min(clock.getDelta(), .05);
   // otomatik kalite: 2 sn boyunca ortalama 33 fps altindaysa bir kademe dusur
   if (!qual && phase !== 'menu'){ perfAcc += rdt; perfN++; if (perfAcc > 2){ const avg = perfAcc/perfN; perfAcc = 0; perfN = 0; if (avg > .03 && autoLevel > 1){ autoLevel--; applyQuality(); } } }
-  sb = Math.min(sb + rdt*40, 6); vb = Math.min(vb + rdt*7, 3); ambient(rdt, phase === 'fight' || phase === 'slow');
+  sb = Math.min(sb + rdt*40, 6); vb = Math.min(vb + rdt*4.5, 3); ambient(rdt, phase === 'fight' || phase === 'slow');
   stopT -= rdt; cineT -= rdt;
   const dt = rdt*speed*slow*(stopT > 0 ? .06 : 1)*(cineT > 0 ? .3 : 1);
   if (fovK > .05 || cam.fov !== 50){ fovK *= Math.max(0, 1 - rdt*5); const f = 50 + fovK; if (Math.abs(cam.fov - f) > .01){ cam.fov = f; cam.updateProjectionMatrix(); } }
@@ -2568,5 +2580,5 @@ function frame(now){
   placeCam(rdt); sky.position.copy(cam.position); sunSpr.position.copy(SUND).multiplyScalar(560).add(cam.position); followSun(); R.render(scene, cam);
 }
 applyQuality(); resize(); setCam('free'); applyLang(); arrowsReset(); load(BID('malazgirt')); camReset(); setPhase('menu'); requestAnimationFrame(frame);
-window.__ts = {camReset:() => camReset(), follow(u){ folU = u; setCam('follow'); }, get ctlU(){ return ctlU; }, cam, audio:{snd, init:audioInit, ctx:() => AC, reset(){ AC = null; AMB.on = false; }, budget(){ vb = 10; sb = 10; }}, scene, decor, layer, S, R, O, step, fighting, total, load:b => load(b), BATTLES, TPL, BID, setCam, setPhase, fight:() => fight(), H, spawn, form, UD, get phase(){ return phase; }, finish:() => finish()};
+window.__ts = {camReset:() => camReset(), follow(u){ folU = u; setCam('follow'); }, get ctlU(){ return ctlU; }, cam, audio:{snd, init:audioInit, ctx:() => AC, reset(){ AC = null; for (const k in GLW) delete GLW[k]; }, budget(){ vb = 10; sb = 10; }}, scene, decor, layer, S, R, O, step, fighting, total, load:b => load(b), BATTLES, TPL, BID, setCam, setPhase, fight:() => fight(), H, spawn, form, UD, get phase(){ return phase; }, finish:() => finish()};
 }
