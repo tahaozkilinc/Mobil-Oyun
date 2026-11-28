@@ -4,7 +4,7 @@
    Telefonda tarayicidan denemek icin degil; gercek cihaz testi Android/iOS paketiyle yapilir. */
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { join, normalize, extname, dirname } from 'node:path';
+import { join, normalize, extname, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -17,7 +17,7 @@ export function serve(port = 8000, root = ROOT){
       let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
       if (p.endsWith('/')) p += 'index.html';
       const file = normalize(join(root, p));
-      if (!file.startsWith(root)) { res.writeHead(403); return res.end(); }
+      if (file !== root && !file.startsWith(root + sep)) { res.writeHead(403); return res.end(); }
       const body = await readFile(file);
       res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff' });
