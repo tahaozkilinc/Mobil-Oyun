@@ -444,7 +444,16 @@ const lowEnd = IOS || (navigator.hardwareConcurrency || 4) <= 4 || (navigator.de
 const R = new THREE.WebGLRenderer({canvas:$('c'), antialias:!IOS && devicePixelRatio < 2, powerPreference:IOS ? 'default' : 'high-performance'});
 const QL = {1:{dpr:1, part:.5, decor:.55, cap30:true}, 2:{dpr:1.25, part:.8, decor:.8, cap30:false}, 3:{dpr:2, part:1, decor:1, cap30:false}};
 let qual = SAVE.quality != null ? SAVE.quality : C('quality'), autoLevel = lowEnd ? 2 : 3, Q = QL[3];
-function applyQuality(){ Q = QL[qual || autoLevel]; R.setPixelRatio(Math.min(devicePixelRatio, Q.dpr, IOS ? 1.5 : 3)); if (cam) resize(); }
+R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.08;
+R.shadowMap.type = THREE.PCFShadowMap;
+// yuksek kalitede gercek gunes golgeleri (askerler, atlar, agaclar, kaleler); dusuk kalitede kapali
+function applyShadows(){
+  const on = Q === QL[3];
+  if (R.shadowMap.enabled === on) return;
+  R.shadowMap.enabled = on; sun.castShadow = on;
+  scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); });
+}
+function applyQuality(){ Q = QL[qual || autoLevel]; R.setPixelRatio(Math.min(devicePixelRatio, Q.dpr, IOS ? 1.5 : 3)); if (typeof sun !== 'undefined') applyShadows(); if (cam) resize(); }
 // grafik bellegi tukenirse (ozellikle iPhone): kaliteyi en duseg alip sayfayi kendiliginden yeniden baslat
 $('c').addEventListener('webglcontextlost', e => { e.preventDefault(); try { SAVE.quality = 1; ST.save(); } catch (x) {}
   document.body.insertAdjacentHTML('beforeend', '<div id="err"><p>Grafik bellegi doldu, oyun dusuk kaliteyle yeniden aciliyor... / Graphics memory ran out, restarting in low quality...</p></div>');
@@ -452,33 +461,97 @@ $('c').addEventListener('webglcontextlost', e => { e.preventDefault(); try { SAV
 const scene = new THREE.Scene();
 const cam = new THREE.PerspectiveCamera(50, 1, .5, 900);
 scene.fog = new THREE.Fog(0xcccccc, 90, 520);
-const hemi = new THREE.HemisphereLight(0xdfeaff, 0x4a3c28, .62); scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xffe2b8, 1.05); sun.position.set(-55,75,60); scene.add(sun);
+const hemi = new THREE.HemisphereLight(0xdfeaff, 0x4a3c28, .56); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffe2b8, 1.15); sun.position.set(-55,75,60); scene.add(sun);
+sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0005; sun.shadow.normalBias = .04;
+const SUND = sun.position.clone().normalize(), _sd = new THREE.Vector3(); scene.add(sun.target);
+// golge kutusu kameranin baktigi alani izler: yakindan bakinca golge keskin, uzaktan butun alan
+function followSun(){
+  if (!R.shadowMap.enabled) return;
+  cam.getWorldDirection(_sd); let d = 40; if (_sd.y < -.05) d = Math.min(130, cam.position.y/-_sd.y);
+  const ext = Math.max(9, Math.min(80, d*.72)), sc = sun.shadow.camera, tx = cam.position.x + _sd.x*d*.8, tz = cam.position.z + _sd.z*d*.8;
+  const step = ext*2/2048, qx = Math.round(tx/step)*step, qz = Math.round(tz/step)*step;   // tekseli sabitle: golge titremesin
+  sun.target.position.set(qx, 0, qz); sun.position.copy(SUND).multiplyScalar(120).add(sun.target.position);
+  if (sc.right !== ext){ sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.near = 30; sc.far = 260; sc.updateProjectionMatrix(); }
+}
 const rim = new THREE.DirectionalLight(0xbcd0ff, .28); rim.position.set(40,30,-60); scene.add(rim);
 const flash = new THREE.PointLight(0xffaa55, 0, 28); scene.add(flash);
 
 // organik govde parcalari: profil cizgisini eksen etrafinda dondurerek (lathe) kesintisiz, yuvarlak yuzeyler
 const V2 = (x, y) => new THREE.Vector2(x, y), _sv = new THREE.Vector3();
-function latheGeo(pts, seg, shape){ const g = new THREE.LatheGeometry(pts.map(([r, y]) => V2(r, y)), seg); if (shape){ const P = g.attributes.position; for (let i = 0; i < P.count; i++){ _sv.fromBufferAttribute(P, i); shape(_sv); P.setXYZ(i, _sv.x, _sv.y, _sv.z); } } g.computeVertexNormals(); return g; }
+// SEGK: orta kalite icin ayni bicimlerin daha az segmentli kopyasi uretilir
+let SEGK = 1; const sg = n => Math.max(4, Math.round(n*SEGK));
+function latheGeo(pts, seg, shape){ const g = new THREE.LatheGeometry(pts.map(([r, y]) => V2(r, y)), sg(seg)); if (shape){ const P = g.attributes.position; for (let i = 0; i < P.count; i++){ _sv.fromBufferAttribute(P, i); shape(_sv); P.setXYZ(i, _sv.x, _sv.y, _sv.z); } } g.computeVertexNormals(); return g; }
 const ORG = {
-  // govde: kalca, bel, gogus, omuz kavsi, boyun koku
-  torso: () => latheGeo([[0,-.5],[.38,-.5],[.4,-.42],[.36,-.2],[.4,.02],[.48,.22],[.48,.4],[.3,.49],[0,.5]], 10,
-    v => { if (v.z > 0 && v.y > -.05 && v.y < .42) v.z *= 1.07; if (v.z < 0 && v.y > .1) v.z *= 1.04; if (v.z > 0 && v.y < -.2) v.z *= .96; }),
+  // govde: kalca, ince bel, genis gogus, yassi ve genis omuzlar, boyna dogru egimli trapez kasi
+  torso: () => latheGeo([[0,-.5],[.38,-.5],[.41,-.43],[.4,-.3],[.355,-.14],[.37,0],[.42,.14],[.47,.27],[.49,.36],[.45,.43],[.32,.48],[.16,.5],[0,.5]], 12,
+    v => { const ax = Math.abs(v.x);
+      if (v.z > 0 && v.y > -.05 && v.y < .38) v.z *= 1.1;            // gogus one cikar
+      if (v.z < 0 && v.y > .05 && v.y < .42) v.z *= 1.04;            // kurek kemikleri
+      if (v.z > 0 && v.y < -.25) v.z *= .95;                          // karin duz
+      if (v.y > .3){ v.x *= 1.08; v.z *= .9; }                        // omuzlar genis ve yassi
+      if (v.y > .38) v.y -= ax*.2; }),                                // trapez: omuz hatti boyna dogru yukselir
+  // kol ve bacak: kas bicimli profiller (deltoid, pazi, on kol, uyluk, baldir); eklemlerde komsu parcaya gomulur
+  uarm: () => latheGeo([[0,.62],[.3,.6],[.5,.48],[.56,.3],[.5,.1],[.47,-.1],[.42,-.3],[.36,-.48],[0,-.6]], 9, v => { if (v.z > 0 && v.y < .2 && v.y > -.35) v.z *= 1.1; }),
+  farm: () => latheGeo([[0,.58],[.38,.55],[.46,.35],[.44,.1],[.36,-.2],[.28,-.45],[0,-.56]], 8, v => { if (v.y > 0) v.x *= 1.08; }),
+  thigh: () => latheGeo([[0,.6],[.42,.55],[.52,.35],[.5,.05],[.44,-.25],[.36,-.48],[0,-.6]], 9, v => { if (v.z > 0 && v.y > -.3) v.z *= 1.06; }),
+  calf: () => latheGeo([[0,.58],[.36,.54],[.44,.3],[.42,.1],[.34,-.2],[.27,-.45],[0,-.56]], 8, v => { if (v.z < 0 && v.y > -.15) v.z *= 1.18; }),
+  // ayak / cizme burnu: duz taban, one dogru alcalan yuvarlak burun
+  foot: () => { const g = new THREE.SphereGeometry(1, sg(8), sg(5)), P = g.attributes.position;
+    for (let i = 0; i < P.count; i++){ let x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+      if (y < -.35) y = -.35; if (z > 0) y -= z*z*.25*(y + .35); if (z < -.4) y += (-.4 - z)*.4*(y > 0 ? 1 : 0); x *= 1 - Math.max(0, z)*.15;
+      P.setXYZ(i, x, y, z); } g.computeVertexNormals(); return g; },
+  // el: hafif kapali avuc
+  hand: () => { const g = new THREE.SphereGeometry(1, 6, 4), P = g.attributes.position;
+    for (let i = 0; i < P.count; i++){ let x = P.getX(i), y = P.getY(i), z = P.getZ(i); if (y < 0) z *= 1 - (-y)*.25; if (z < 0) z *= .75; P.setXYZ(i, x, y, z); }
+    g.computeVertexNormals(); return g; },
+  // sac: kafatasinin ust ve arkasini saran kabuk (ensede biraz uzar)
+  hair: () => { const g = new THREE.SphereGeometry(1, sg(10), sg(6), 0, Math.PI*2, 0, Math.PI*.62), P = g.attributes.position;
+    for (let i = 0; i < P.count; i++){ let x = P.getX(i), y = P.getY(i), z = P.getZ(i); if (z < 0 && y < .3) y -= (.3 - y)*.5*(-z); if (z > .5 && y < .45) z -= .06; P.setXYZ(i, x, y, z); }
+    g.computeVertexNormals(); return g; },
+  // migfer: koni basli kubbe (spangenhelm), altta hafif genisleyen kenar
+  helm: () => latheGeo([[0,.55],[.12,.48],[.3,.32],[.46,.12],[.55,-.08],[.58,-.3],[.62,-.42],[.6,-.5],[0,-.5]], 12),
+  // sarik: ust uste sarilmis kumas katlari
+  wrap: () => new THREE.TorusGeometry(1, .42, sg(5), sg(10)),
+  // kalkanlar: kenari yuvarlatilmis, govdeye dogru kavisli levhalar
+  kite: () => shieldGeo(sh => { sh.moveTo(0, -.5); sh.quadraticCurveTo(.31, -.08, .31, .26); sh.quadraticCurveTo(.31, .5, 0, .5); sh.quadraticCurveTo(-.31, .5, -.31, .26); sh.quadraticCurveTo(-.31, -.08, 0, -.5); }, .5),
+  heater: () => shieldGeo(sh => { sh.moveTo(-.42, .5); sh.lineTo(.42, .5); sh.lineTo(.42, .12); sh.quadraticCurveTo(.4, -.3, 0, -.5); sh.quadraticCurveTo(-.4, -.3, -.42, .12); sh.lineTo(-.42, .5); }, .35),
+  scutum: () => shieldGeo(sh => { const w = .32, r = .06; sh.moveTo(-w + r, -.5); sh.lineTo(w - r, -.5); sh.quadraticCurveTo(w, -.5, w, -.5 + r); sh.lineTo(w, .5 - r); sh.quadraticCurveTo(w, .5, w - r, .5);
+    sh.lineTo(-w + r, .5); sh.quadraticCurveTo(-w, .5, -w, .5 - r); sh.lineTo(-w, -.5 + r); sh.quadraticCurveTo(-w, -.5, -w + r, -.5); }, 1.5),
+  rshield: () => { const g = latheGeo([[0,.07],[.4,.06],[.75,.035],[.97,0],[1,-.03],[.94,-.045],[0,-.04]], 12); g.rotateZ(Math.PI/2); return g; },
   // uzuv: iki ucu yuvarlak, ust kisim kasli, alta dogru incelen kapsul; eklemlerde komsu parcayla kaynasir
   limb: () => latheGeo([[0,.6],[.36,.55],[.5,.37],[.48,.05],[.41,-.3],[.33,-.5],[0,-.59]], 7),
   // bas: kafatasi arkaya uzar, cene daralir ve one cikar, sakaklar duzlesir
-  head: () => { const g = new THREE.SphereGeometry(1, 12, 9), P = g.attributes.position;
+  head: () => { const g = new THREE.SphereGeometry(1, sg(12), sg(9)), P = g.attributes.position;
     for (let i = 0; i < P.count; i++){ let x = P.getX(i), y = P.getY(i), z = P.getZ(i);
       if (y < -.15){ const k = 1 + (y + .15)*.45; x *= k; if (z > 0) z *= 1 + (-.15 - y)*.12; }
       if (y > .1 && z < 0) z *= 1.1; if (Math.abs(x) > .7 && y > -.2) x *= .94;
       if (z > .6 && Math.abs(x) < .45 && y > -.05 && y < .35) z -= .05*(1 - Math.abs(x)/.45);
       P.setXYZ(i, x, y, z); } g.computeVertexNormals(); return g; },
   skirt: () => latheGeo([[0,.5],[.4,.5],[.42,.3],[.47,0],[.53,-.32],[.56,-.48],[.5,-.5],[0,-.5]], 12),
-  hbody: () => new THREE.SphereGeometry(1, 12, 8),
+  hbody: () => new THREE.SphereGeometry(1, sg(12), sg(8)),
+  // at govdesi (z ekseni boyunca): arkada yuvarlak sagri, onde derin gogus, sirtta hafif cukur, karin arkaya dogru toplanir
+  hbarrel: () => { const g = latheGeo([[0,-.5],[.42,-.47],[.72,-.38],[.86,-.22],[.88,-.05],[.86,.1],[.88,.24],[.82,.36],[.62,.46],[.3,.5],[0,.5]], 14, v => {
+      const top = v.z < 0, a = v.y;                                        // lathe z<0 = sirt (dondurunce yukari)
+      if (top && a < -.15) v.z -= .07*(-.15 - a)*4;                         // sagri yukselir
+      if (top && a > -.05 && a < .2) v.z *= .92;                            // sirt cukuru (eyer yeri)
+      if (!top && a < .05) v.z *= .86 + Math.max(0, a + .5)*.1;             // karin arkaya dogru toplanir
+      if (!top && a > .2) v.z *= 1.06; });                                  // gogus derin
+    g.rotateX(Math.PI/2); return g; },
+  // at bacagi ust kismi (kol / incik kasi) ve tirnak
+  hleg: () => latheGeo([[0,.55],[.5,.48],[.56,.25],[.48,-.05],[.36,-.3],[.28,-.5],[0,-.56]], 8, v => { if (v.z < 0 && v.y > 0) v.z *= 1.12; }),
+  hoof: () => latheGeo([[0,.5],[.36,.5],[.42,.1],[.5,-.4],[.5,-.5],[0,-.5]], 8),
   // at basi: alin genis, burun ucuna dogru daralan
-  hhead: () => latheGeo([[0,.5],[.3,.48],[.48,.38],[.5,.2],[.44,0],[.38,-.2],[.34,-.38],[.3,-.47],[0,-.5]], 10, v => { if (v.x < 0 && v.y > .1) v.x *= 1.15; }),
+  hhead: () => latheGeo([[0,.5],[.34,.48],[.5,.34],[.5,.14],[.42,-.08],[.35,-.28],[.31,-.4],[.26,-.48],[0,-.5]], 10, v => { if (v.x < 0 && v.y > .05) v.x *= 1.12; if (v.y < -.1) v.x *= .9; }),
   hneck: () => latheGeo([[0,.5],[.36,.5],[.4,.3],[.46,0],[.52,-.3],[.55,-.5],[0,-.5]], 10)
 };
+function shieldGeo(draw, bend){
+  const sh = new THREE.Shape(); draw(sh);
+  const g = new THREE.ExtrudeGeometry(sh, {depth:.05, bevelEnabled:true, bevelThickness:.018, bevelSize:.02, bevelSegments:1, curveSegments:5, steps:1});
+  g.center(); const P = g.attributes.position;
+  for (let i = 0; i < P.count; i++){ const x = P.getX(i); P.setZ(i, P.getZ(i) - x*x*bend); }   // kenarlar govdeye dogru kivrilir
+  g.rotateY(Math.PI/2); g.computeVertexNormals(); return g;
+}
 function tuftGeo(n, h0, w){
   const P = [], C = [];
   for (let k = 0; k < n; k++){ const a = k/n*Math.PI*2 + k*.7, h = h0*(.7 + (k*37 % 10)/20), ca = Math.cos(a), sa = Math.sin(a), px = -sa*w, pz = ca*w, lean = .18 + (k % 3)*.08;
@@ -493,9 +566,15 @@ function tuftGeo(n, h0, w){
 }
 const GE = {box:new THREE.BoxGeometry(1,1,1), tuft:tuftGeo(4, .34, .036), flower:new THREE.IcosahedronGeometry(.06, 0), sph:new THREE.SphereGeometry(1,8,6), cyl:new THREE.CylinderGeometry(1,1,1,8),
   cone:new THREE.ConeGeometry(1,1,8), cone4:new THREE.ConeGeometry(1,1,4), blob:new THREE.CircleGeometry(1,12), bow:new THREE.TorusGeometry(.36,.025,3,8,Math.PI),
-  torso:ORG.torso(), limb:ORG.limb(), head:ORG.head(), skirt:ORG.skirt(),
+  torso:ORG.torso(), limb:ORG.limb(), head:ORG.head(), skirt:ORG.skirt(), uarm:ORG.uarm(), farm:ORG.farm(), thigh:ORG.thigh(), calf:ORG.calf(),
+  kite:ORG.kite(), heater:ORG.heater(), scutum:ORG.scutum(), rshield:ORG.rshield(), hbarrel:ORG.hbarrel(), hleg:ORG.hleg(), hoof:ORG.hoof(),
+  foot:ORG.foot(), hand:ORG.hand(), hair:ORG.hair(), helm:ORG.helm(), wrap:ORG.wrap(),
   hbody:ORG.hbody(), hhead:ORG.hhead(), hneck:ORG.hneck(), jt:new THREE.SphereGeometry(1,6,4), tcone:new THREE.CylinderGeometry(.35,.5,1,6),
   arrow:new THREE.BoxGeometry(.035,.035,.8), ball:new THREE.SphereGeometry(.2,8,6), flag:new THREE.PlaneGeometry(1,.62,12,3), ico:new THREE.IcosahedronGeometry(1,0)};
+// orta kalite: en cok ucgen tasiyan organik parcalarin seyrek kopyalari (ayni bicim, ~%60 segment)
+const MED = new Map(); SEGK = .6;
+for (const k of ['torso', 'limb', 'head', 'skirt', 'uarm', 'farm', 'thigh', 'calf', 'foot', 'hair', 'helm', 'wrap', 'rshield', 'hbody', 'hbarrel', 'hleg', 'hoof', 'hhead', 'hneck']) MED.set(GE[k], ORG[k]());
+MED.set(GE.sph, new THREE.SphereGeometry(1, 6, 4)); SEGK = 1;
 const MC = {};
 const mat = c => MC[c] || (MC[c] = new THREE.MeshLambertMaterial({color:c}));
 const VMAT = new THREE.MeshLambertMaterial({vertexColors:true});
@@ -576,7 +655,7 @@ const groundMat = new THREE.MeshLambertMaterial({vertexColors:true, map:grassTex
 const ground = (() => {
   const g = new THREE.PlaneGeometry(700, 700, 110, 110); g.rotateX(-Math.PI/2);
   g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*3), 3));
-  const m = new THREE.Mesh(g, groundMat); scene.add(m); return m;
+  const m = new THREE.Mesh(g, groundMat); m.receiveShadow = true; scene.add(m); return m;
 })();
 const water = (() => {
   const g = new THREE.PlaneGeometry(1400, 1400, 40, 40); g.rotateX(-Math.PI/2);
@@ -632,7 +711,9 @@ const layer = new THREE.Group(); scene.add(layer);
 const rr = (a,b) => a + Math.random()*(b-a);
 // dusuk grafik ayarinda yuvarlak parcalar kutuya doner (ucgen sayisi yariya iner)
 const LOWG = () => Q === QL[1];
-function part(geo, col, sx, sy, sz, x, y, z, par){ if (LOWG() && par && par.isGroup && (geo === GE.torso || geo === GE.limb || geo === GE.skirt || geo === GE.hbody || geo === GE.tcone || geo === GE.jt)) geo = GE.box; const m = new THREE.Mesh(geo, mat(col)); m.scale.set(sx,sy,sz); m.position.set(x,y,z); par.add(m); return m; }
+function part(geo, col, sx, sy, sz, x, y, z, par){ if (LOWG() && par && par.isGroup && Math.max(sx, sy, sz) < .04 && geo !== GE.box) return new THREE.Mesh(geo, mat(col));
+  if (Q === QL[2] && par && par.isGroup && MED.has(geo)) geo = MED.get(geo);
+  if (LOWG() && par && par.isGroup && (geo === GE.torso || geo === GE.limb || geo === GE.skirt || geo === GE.hbody || geo === GE.hbarrel || geo === GE.hleg || geo === GE.hoof || geo === GE.tcone || geo === GE.jt || geo === GE.uarm || geo === GE.farm || geo === GE.thigh || geo === GE.calf || geo === GE.foot || geo === GE.hand || geo === GE.wrap)) geo = GE.box; const m = new THREE.Mesh(geo, mat(col)); m.scale.set(sx,sy,sz); m.position.set(x,y,z); par.add(m); return m; }
 function banner(par, f, x, y, z, h, w){
   part(GE.cyl, WOOD, .04, h, .04, x, y + h/2, z, par);
   part(GE.cone, GOLDM, .06, .22, .06, x, y + h + .1, z, par); part(GE.sph, GOLDM, .06, .05, .06, x, y + h - .02, z, par);   // tepelik
@@ -652,7 +733,7 @@ function stdPole(par, std, x, y, z){
 /* geometri birlestirme: renkleri koseye yazar, tek malzemeyle cizilir */
 const NI = new Map();
 const nonIdx = g => { let r = NI.get(g); if (!r){ r = g.index ? g.toNonIndexed() : g; NI.set(g, r); } return r; };
-const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _n3 = new THREE.Matrix3(), _c = new THREE.Color();
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _n3 = new THREE.Matrix3(), _c = new THREE.Color(), _c2 = new THREE.Color();
 function bake(items, aoM, ao){
   let n = 0; for (const it of items) n += nonIdx(it.geo).attributes.position.count;
   const pos = new Float32Array(n*3), nor = new Float32Array(n*3), col = new Float32Array(n*3); let o = 0;
@@ -674,45 +755,82 @@ const shown = (o, root) => { for (let a = o; a && a !== root; a = a.parent) if (
 
 /* ---------- birlik modelleri ---------- */
 function limb(par, x, y, z, len, w, col, hoof){ const p = new THREE.Group(); p.position.set(x,y,z); par.add(p);
-  if (hoof){ part(GE.limb, col, w*2.3, len*.45, w*2.6, 0, -len*.2, 0, p); part(GE.limb, col, w*1.0, len*.62, w*1.05, 0, -len*.66, 0, p); part(GE.sph, col, w*.7, w*.8, w*.75, 0, -len*.9, .01, p); part(GE.box, 0x1c1610, w*1.15, .09, w*1.3, 0, -len + .045, .02, p); }
+  if (hoof){ const dk = _c.setHex(col).multiplyScalar(.82).getHex();
+    part(GE.hleg, col, w*2.1, len*.5, w*2.5, 0, -len*.2, 0, p);                 // kol / incik kasi
+    part(GE.limb, col, w*.85, len*.55, w*.95, 0, -len*.64, 0, p);                // incik kemigi (ince, duz)
+    part(GE.sph, dk, w*.7, w*.75, w*.78, 0, -len*.88, .01, p);                    // topuz (fetlock)
+    part(GE.limb, dk, w*.6, len*.12, w*.65, 0, -len*.93, .025, p);               // bilek
+    part(GE.hoof, 0x1c1610, w*1.15, .1, w*1.25, 0, -len + .05, .03, p); }       // tirnak
   else part(GE.limb, col, w*1.15, len, w*1.15, 0, -len/2, 0, p);
   return p; }
 // eklemli uzuvlar: omuz/kalca topu, ust kol/uyluk, dirsek/diz, alt kol/baldir; parcalar ust uste biner, ek yeri gorunmez
 function armParts(g, col, hand, knight, metal, low){
   const lc = low == null ? col : low;
-  part(GE.limb, col, .13, .27, .13, 0, -.12, 0, g);                                    // ust kol (omuz basiyla birlikte)
-  if (knight) part(GE.jt, metal, .06, .06, .06, 0, -.255, 0, g);                        // dirseklik
-  part(GE.limb, lc, .105, .22, .105, 0, -.35, .005, g);                                 // on kol
-  if (knight) part(GE.limb, metal, .115, .1, .115, 0, -.41, .005, g);                    // kolcak
-  part(GE.box, hand, .055, .07, .075, 0, -.455, .01, g); part(GE.jt, hand, .022, .035, .022, .03, -.44, .04, g);   // avuc ve basparmak
+  part(GE.uarm, col, .145, .27, .14, -.01, -.11, 0, g);                                 // ust kol: deltoid omuza gomulu, pazi one
+  if (knight) part(GE.jt, metal, .065, .06, .065, 0, -.255, 0, g);                      // dirseklik
+  part(GE.farm, lc, .12, .23, .115, 0, -.355, .008, g);                                 // on kol: dirsekte kalin, bilege incelen
+  part(GE.box, _c.setHex(lc).multiplyScalar(.82).getHex(), .1, .025, .1, 0, -.455, .008, g);   // yen / bilek kenari
+  if (knight) part(GE.farm, metal, .13, .11, .125, 0, -.41, .008, g);                    // kolcak
+  part(GE.hand, hand, .05, .068, .058, 0, -.5, .012, g); part(GE.hand, hand, .018, .032, .02, .035, -.485, .04, g);   // avuc ve basparmak
 }
 const LEGX = .14, LEGK = (.46 + LEGX)/.46;
 function legParts(g, col, boot, knight, metal, low, k){
   const lc = low == null ? col : low; k = k || 1;
-  part(GE.limb, col, .17, .27*k, .17, 0, -.13*k, 0, g);                                 // uyluk (ust ucu kalcaya gomulu)
-  if (knight) part(GE.jt, metal, .07, .066, .075, 0, -.25*k, .01, g);                   // dizlik
-  part(GE.limb, lc, .135, .23*k, .14, 0, -.35*k, -.005, g);                             // baldir (kasli, bilege incelen)
-  part(GE.limb, boot, .14, .1*k, .145, 0, -.405*k, 0, g);                               // cizme konc
-  part(GE.box, boot, .12, .055, .22, 0, -.435*k - .005, .04, g); part(GE.jt, boot, .065, .035, .06, 0, -.43*k, .14, g);   // taban ve yuvarlak burun
+  part(GE.thigh, col, .19, .27*k, .19, 0, -.13*k, 0, g);                                // uyluk (ust ucu kalcaya gomulu)
+  if (knight) part(GE.jt, metal, .075, .07, .08, 0, -.25*k, .015, g);                   // dizlik
+  part(GE.calf, lc, .15, .24*k, .155, 0, -.355*k, -.005, g);                            // baldir: kas arkada, bilege incelen
+  part(GE.calf, boot, .155, .12*k, .16, 0, -.41*k, -.003, g);                           // cizme konc
+  part(GE.foot, boot, .068, .05, .125, 0, -.447*k, .05, g);                             // ayak: duz taban, yuvarlak burun
+  part(GE.box, _c.setHex(boot).multiplyScalar(.6).getHex(), .1, .014, .2, 0, -.462*k, .045, g);   // kosele taban
 }
+// kalkan: sol kolda, yuzu one-sola donuk (kalkan duvari gibi); kenar, umbo (orta gobek) ve arma
+function shield(h, kind, col, metal, cross, big){
+  const g = new THREE.Group(); g.position.set(-.31, .8, .13); g.rotation.y = .62; h.add(g);
+  const rim = _c.setHex(col).multiplyScalar(.55).getHex(), k = big ? 1.12 : 1;
+  if (kind === 'round' || kind === 'hoplite'){ const r = (kind === 'hoplite' ? .36 : .29)*k, bc = kind === 'hoplite' ? 0xb88a3a : col;
+    part(GE.rshield, bc, .55, r, r, 0, 0, 0, g);
+    const rg = part(GE.wrap, kind === 'hoplite' ? 0x8a6424 : rim, r*.97, r*.97, .02, -.005, 0, 0, g); rg.rotation.y = Math.PI/2;
+    if (kind === 'hoplite') part(GE.rshield, col, .3, r*.5, r*.5, -.012, 0, 0, g);
+    else part(GE.sph, metal, .035, .055, .055, -.035, 0, 0, g); }
+  else if (kind === 'scutum'){ part(GE.scutum, col, 1, .8*k, .58*k, 0, -.03, 0, g); part(GE.sph, GOLDM, .04, .065, .065, -.06, -.03, 0, g);
+    part(GE.box, GOLDM, .015, .03, .5*k, -.06, .2, 0, g); part(GE.box, GOLDM, .015, .03, .5*k, -.06, -.26, 0, g); }
+  else if (kind === 'kite'){ part(GE.kite, col, 1, .82*k, .62*k, 0, -.06, 0, g); part(GE.sph, metal, .03, .045, .045, -.045, .06, 0, g);
+    if (cross){ part(GE.box, cross, .012, .5*k, .05, -.04, -.04, 0, g); part(GE.box, cross, .012, .05, .3*k, -.04, .12, 0, g); }
+    else part(GE.box, rim, .012, .5*k, .03, -.04, -.04, 0, g); }
+  else if (kind === 'heater'){ part(GE.heater, col, 1, .6*k, .55*k, 0, .02, 0, g);
+    if (cross){ part(GE.box, cross, .012, .42*k, .06, -.04, .0, 0, g); part(GE.box, cross, .012, .06, .38*k, -.04, .1, 0, g); }
+    else part(GE.box, _c.setHex(col).lerp(_c2.setHex(0xf0e6c8), .55).getHex(), .012, .1, .4*k, -.04, .16, 0, g); }
+  else { part(GE.scutum, col, .8, .62*k, .5*k, 0, -.02, 0, g); part(GE.sph, metal, .03, .05, .05, -.04, 0, 0, g); }
+  return g;
+}
+// sarik: ust uste sarilmis kumas katlari ve tepe
+function turban(h, col, y, r, n){ const c2 = _c.setHex(col).multiplyScalar(.9).getHex();
+  for (let i = 0; i < n; i++){ const w = part(GE.wrap, i % 2 ? c2 : col, r*(1 - i*.07), r*(1 - i*.07), r*.55, 0, y + i*.045, -.005, h); w.rotation.set(Math.PI/2 + (i % 2 ? .12 : -.1), 0, i*.7); }
+  part(GE.sph, col, r*.82, r*.55, r*.82, 0, y + n*.045 - .005, -.005, h); }
 function hat(h, t, look, tc2, metal, fac){
   if (t === 'komutan'){
-    if (look === 'turban' || look === 'kizilbas'){ part(GE.sph, 0xf3efe4, .22, .17, .22, 0, 1.2, 0, h); part(GE.box, GOLDM, .04, .26, .04, 0, 1.42, .08, h); part(GE.sph, 0xb8261e, .05, .05, .05, 0, 1.24, .2, h); }
+    if (look === 'turban' || look === 'kizilbas'){ turban(h, 0xf3efe4, 1.17, .16, 3); part(GE.box, GOLDM, .03, .2, .03, 0, 1.38, .1, h); part(GE.sph, 0xb8261e, .04, .045, .03, 0, 1.24, .17, h);
+      for (let i = 0; i < 3; i++){ const f = part(GE.box, 0xf6f2ea, .02, .14, .01, (i - 1)*.03, 1.46, .1, h); f.rotation.z = (i - 1)*.3; } }   // sorguc
     else if (look === 'shako'){ part(GE.box, 0x1a1a1a, .5, .14, .16, 0, 1.24, 0, h); part(GE.box, tc2, .06, .06, .02, .16, 1.26, .08, h); }
     else if (look === 'laurel'){ part(GE.sph, 0xd9d0c0, .16, .1, .16, 0, 1.16, -.02, h); part(GE.cyl, GOLDM, .17, .05, .17, 0, 1.18, 0, h); }
     else if (look === 'nemes' || look === 'cap'){ part(GE.cone, GOLDM, .17, .42, .17, 0, 1.36, 0, h); }
-    else { part(GE.sph, GOLDM, .16, .13, .16, 0, 1.17, 0, h); part(GE.box, tc2, .06, .26, .46, 0, 1.38, -.04, h); }
+    else { part(GE.helm, GOLDM, .16, .2, .165, 0, 1.2, 0, h); part(GE.box, tc2, .05, .2, .38, 0, 1.38, -.04, h); }
     return;
   }
-  if (t === 'yeniceri'){ part(GE.cyl, 0xd4a642, .125, .07, .125, 0, 1.2, 0, h); const k = part(GE.cyl, 0xf3efe4, .1, .46, .1, 0, 1.42, -.08, h); k.rotation.x = -.35; return; }
+  if (t === 'yeniceri'){ part(GE.cyl, 0xd4a642, .135, .075, .135, 0, 1.19, 0, h);                       // altin islemeli alin bandi
+    part(GE.cyl, 0xf3efe4, .118, .2, .118, 0, 1.32, -.01, h); part(GE.sph, 0xf3efe4, .118, .05, .118, 0, 1.42, -.01, h);   // bork
+    const yt = part(GE.box, 0xece6da, .2, .55, .03, 0, 1.18, -.16, h); yt.rotation.x = .3;                   // arkaya dokulen yatirma
+    part(GE.box, GOLDM, .03, .12, .02, 0, 1.27, .125, h); return; }                                         // kasiklik
   if (t === 'sovalye' && fac === 'kutsal'){ part(GE.cone, metal, .16, .34, .16, 0, 1.3, 0, h);
     [-1,1].forEach(sd => { const w = part(GE.box, 0xf3efe4, .05, 1.3, .22, sd*.16, 1.2, -.2, h); w.rotation.set(.25, 0, -sd*.12); part(GE.box, 0x6a4a2a, .06, 1.35, .04, sd*.16, 1.2, -.12, h).rotation.copy(w.rotation); }); return; }
   if (t === 'sovalye' && look === 'shako'){ part(GE.sph, 0xd9aa3a, .16, .14, .16, 0, 1.18, 0, h); part(GE.box, 0x1a1a1a, .05, .16, .34, 0, 1.33, -.04, h); return; }
-  if (t === 'sovalye'){ part(GE.cyl, metal, .165, .26, .165, 0, 1.14, 0, h); part(GE.box, tc2, .05, .2, .26, 0, 1.36, 0, h); return; }
+  if (t === 'sovalye'){ part(GE.cyl, metal, .162, .27, .162, 0, 1.15, 0, h); part(GE.helm, metal, .162, .09, .162, 0, 1.3, 0, h);   // kova migfer
+    part(GE.box, 0x111111, .2, .018, .02, 0, 1.15, .158, h); part(GE.box, 0x111111, .018, .08, .02, 0, 1.11, .158, h);       // goz yarigi ve nefes deligi
+    part(GE.box, tc2, .04, .18, .24, 0, 1.43, 0, h); return; }
   if (t === 'kahraman'){ if (look === 'laurel'){ part(GE.sph, 0x4a3020, .15, .1, .15, 0, 1.16, -.02, h); part(GE.cyl, 0x9ab04a, .16, .04, .16, 0, 1.18, 0, h); return; }
     part(GE.sph, metal, .16, .13, .16, 0, 1.17, 0, h); part(GE.box, tc2, .06, .22, .42, 0, 1.36, -.04, h); return; }
   if (t === 'dev' || t === 'kentaur'){ part(GE.sph, 0x3a2a1c, .15, .1, .15, 0, 1.17, -.02, h); return; }
-  if (t === 'mehter'){ part(GE.sph, 0xf3efe4, .19, .15, .19, 0, 1.2, 0, h); part(GE.cyl, 0xb8261e, .08, .16, .08, 0, 1.34, 0, h); return; }
+  if (t === 'mehter'){ turban(h, 0xf3efe4, 1.17, .16, 2); part(GE.cyl, 0xb8261e, .085, .2, .085, 0, 1.33, 0, h); return; }
   if (t === 'okcu' && look !== 'turban' && look !== 'kizilbas' && look !== 'shako'){ part(GE.cone, tc2, .16, .24, .16, 0, 1.3, 0, h); return; }
   if (t === 'atliokcu' && look !== 'turban'){ part(GE.cyl, 0x5b3e24, .16, .1, .16, 0, 1.2, 0, h); part(GE.cone, tc2, .14, .3, .14, 0, 1.38, 0, h); return; }
   switch (look){
@@ -723,12 +841,15 @@ function hat(h, t, look, tc2, metal, fac){
     case 'shako': part(GE.cyl, 0x1a1a1a, .13, .28, .13, 0, 1.3, 0, h); part(GE.box, 0x1a1a1a, .2, .03, .14, 0, 1.17, .08, h); part(GE.box, tc2, .04, .14, .04, 0, 1.5, .06, h); break;
     case 'laurel': part(GE.cyl, 0x9ab04a, .16, .04, .16, 0, 1.18, 0, h); break;
     case 'bare': part(GE.sph, 0x3a2a1c, .15, .1, .15, 0, 1.17, -.02, h); break;
-    case 'turban': part(GE.sph, 0xf3efe4, .18, .13, .18, 0, 1.19, 0, h); if (t === 'atli' || t === 'atliokcu') part(GE.cone, metal, .07, .22, .07, 0, 1.36, 0, h); break;
-    case 'kizilbas': part(GE.sph, 0xf3efe4, .17, .1, .17, 0, 1.17, 0, h); part(GE.cyl, 0xb3241f, .08, .34, .1, 0, 1.36, 0, h); break;
-    case 'crest': part(GE.sph, metal, .155, .12, .155, 0, 1.17, 0, h); part(GE.box, tc2, .05, .14, .34, 0, 1.31, -.02, h); break;
+    case 'turban': if (t === 'atli' || t === 'atliokcu'){ part(GE.helm, metal, .15, .2, .15, 0, 1.24, 0, h); part(GE.cone, metal, .03, .14, .03, 0, 1.45, 0, h); turban(h, 0xf3efe4, 1.15, .155, 1); }   // sarikli sivri tolga
+      else turban(h, 0xf3efe4, 1.16, .15, 3); break;
+    case 'kizilbas': turban(h, 0xf3efe4, 1.15, .15, 2); part(GE.cyl, 0xb3241f, .075, .32, .09, 0, 1.34, 0, h); part(GE.sph, 0xb3241f, .075, .04, .09, 0, 1.5, 0, h); break;   // kizil taj
+    case 'crest': part(GE.helm, metal, .155, .17, .16, 0, 1.18, 0, h); [-1, 1].forEach(sd => part(GE.box, metal, .012, .1, .06, sd*.12, 1.08, .06, h));   // yanaklikli tunc migfer
+      for (let i = 0; i < 6; i++){ const a = -1 + i*.4; part(GE.box, tc2, .045, .07, .07, 0, 1.34 + Math.cos(a)*.06, Math.sin(a)*.17 - .02, h); } break;   // at kili sorguc
     case 'nemes': part(GE.box, 0x2a4f8f, .32, .2, .3, 0, 1.13, -.04, h); part(GE.box, 0xe3c26a, .33, .04, .31, 0, 1.08, -.04, h); break;
     case 'cap': part(GE.cone, tc2, .16, .32, .16, 0, 1.33, 0, h); break;
-    default: part(GE.cone, metal, .16, .32, .16, 0, 1.3, 0, h); part(GE.box, metal, .03, .12, .03, 0, 1.12, .14, h);
+    default: part(GE.helm, metal, .158, .22, .165, 0, 1.22, 0, h); part(GE.box, metal, .028, .12, .03, 0, 1.12, .15, h);   // burunluklu konik migfer
+      part(GE.cyl, _c.setHex(metal).multiplyScalar(.75).getHex(), .166, .025, .17, 0, 1.13, 0, h);
   }
 }
 // milletlere gore ten ve sac rengi
@@ -759,33 +880,39 @@ function human(par, base, t, team, mounted, look, bearer){
   if (mounted){ legs[0].rotation.set(-.45, 0, -.78); legs[1].rotation.set(-.45, 0, .78); }
   const torsoC = dress === 'mail' && !plain ? MAIL : dress === 'bronze' && !plain ? BRONZE : dress === 'linen' ? SK : bc;
   part(GE.torso, torsoC, .46, .52, .3, 0, .73, 0, h);                                              // omuzdan bele daralan govde
-  [-.22, .22].forEach(x => part(GE.sph, knight ? metal : dress === 'mail' && !plain ? MAIL : dress === 'bronze' && !plain ? BRONZE : armUp, .085, .06, .1, x*1.02, .945, 0, h));   // omuz kaslari
+  if (knight || (dress === 'bronze' && !plain)) [-.22, .22].forEach(x => { const sp = part(GE.helm, knight ? metal : BRONZE, .15, .09, .15, x*1.05, .93, 0, h); sp.rotation.z = x > 0 ? -.35 : .35; });   // omuzluk
   if (!plain){
-    if (dress === 'mail'){ part(GE.box, tc, .34, .5, .025, 0, .68, .148, h); part(GE.box, tc, .34, .5, .025, 0, .68, -.148, h); part(GE.box, tc2, .35, .04, .03, 0, .9, .149, h); }   // zincir zirh ustune harmani
+    if (dress === 'mail'){ part(GE.torso, tc, .475, .4, .315, 0, .665, 0, h); }   // zincir zirh ustune govdeyi saran harmani (omuzlarda zirh gorunur)
     else if (dress === 'bronze'){ part(GE.box, _c.setHex(BRONZE).multiplyScalar(.8).getHex(), .3, .02, .02, 0, .8, .15, h); part(GE.box, _c.setHex(BRONZE).multiplyScalar(.8).getHex(), .02, .3, .02, 0, .7, .155, h);   // gogus kaslari hatti
       for (let i = 0; i < 8; i++){ const a = i/8*6.28; const pt = part(GE.box, tc, .08, .2, .02, Math.sin(a)*.22, .4, Math.cos(a)*.16, h); pt.rotation.y = a; } }   // pteruges (deri seritler)
-    else if (dress === 'kaftan'){ part(GE.box, GOLDM, .03, .5, .02, .05, .7, .152, h); part(GE.box, tc2, .44, .07, .3, 0, .52, 0, h); part(GE.box, _c.setHex(tc).multiplyScalar(.75).getHex(), .2, .05, .03, 0, .97, .13, h); }   // on kapama, kusak, yaka
-    else if (dress === 'lamellar') for (let i = 0; i < 4; i++) part(GE.box, _c.setHex(tc).multiplyScalar(.7).getHex(), .45, .025, .31, 0, .55 + i*.11, 0, h);   // pul zirh siralari
+    else if (dress === 'kaftan'){ part(GE.box, GOLDM, .025, .42, .02, .045, .72, .158, h);                                   // on kapama
+      part(GE.wrap, tc2, .205, .15, .09, 0, .53, .005, h).rotation.x = Math.PI/2;                                              // bele sarili kusak
+      part(GE.wrap, _c.setHex(tc).multiplyScalar(.75).getHex(), .09, .075, .05, 0, .985, .015, h).rotation.x = Math.PI/2; }   // yaka
+    else if (dress === 'lamellar') for (let i = 0; i < 4; i++) part(GE.wrap, _c.setHex(tc).multiplyScalar(i % 2 ? .62 : .72).getHex(), .2 + i*.01, .14, .06, 0, .56 + i*.1, 0, h).rotation.x = Math.PI/2;   // pul zirh siralari govdeyi sarar
     else if (dress === 'coat'){ for (let i = 0; i < 4; i++) part(GE.sph, GOLDM, .018, .018, .012, .06, .62 + i*.08, .152, h); part(GE.box, tc2, .16, .07, .03, 0, .95, .13, h); }   // dugmeler ve yaka
     else if (dress === 'linen'){ part(GE.cyl, 0x2a6fb0, .2, .03, .16, 0, .92, .01, h); part(GE.cyl, GOLDM, .21, .015, .17, 0, .9, .01, h); }   // genis gerdanlik
   }
   if (dress === 'lamellar' && !plain) [-1, 1].forEach(sd => { const so = part(GE.box, tc, .16, .2, .26, sd*.29, .86, 0, h); so.rotation.z = sd*.25; });   // omuz levhalari (sode)
   if (knight) part(GE.box, tc, .3, .38, .03, 0, .7, .15, h);
-  part(GE.box, t === 'komutan' ? GOLDM : DARK, .4, .06, .27, 0, .5, 0, h);
+  part(GE.wrap, t === 'komutan' ? GOLDM : DARK, .2, .135, .07, 0, .5, .003, h).rotation.x = Math.PI/2;   // kemer govdeyi sarar
   part(GE.cyl, SK, .055, .12, .055, 0, 1.01, 0, h);                                                      // boyun
   // bas: gercek insan oranina yakin olsun diye boyun noktasi etrafinda kucultulur
-  const hG = new THREE.Group(); hG.position.set(0, 1.03, .005); hG.scale.setScalar(.8); h.add(hG);
-  const hd = new THREE.Group(); hd.position.set(0, -1.03 + .05/.8, 0); hG.add(hd); { const h = hd;
-  part(GE.head, t === 'dev' ? 0xb89a7a : SK, .13, .15, .135, 0, 1.11, .005, h);
-  part(GE.box, 0x8a4a3a, .06, .015, .02, 0, 1.04, .128, h);                                            // agiz
-  part(GE.box, SK, .09, .05, .08, 0, 1.0, .07, h);                                                      // cene
-  part(GE.box, _c.setHex(SK).multiplyScalar(.9).getHex(), .03, .055, .045, 0, 1.09, .135, h);         // burun
-  [-.05, .05].forEach(x => { part(GE.box, 0xf2ece2, .04, .026, .014, x, 1.12, .126, h); part(GE.box, 0x1a1410, .018, .022, .016, x, 1.12, .131, h); });   // goz aki ve bebek
-  part(GE.box, _c.setHex(SK).multiplyScalar(.88).getHex(), .11, .03, .03, 0, 1.075, .118, h);         // elmacik
-  [-.05, .05].forEach(x => part(GE.box, 0x4a3420, .045, .012, .02, x, 1.155, .13, h));              // kaslar
-  [-.13, .13].forEach(x => part(GE.sph, SK, .025, .04, .025, x, 1.11, 0, h));                        // kulaklar
+  const hG = new THREE.Group(); hG.position.set(0, 1.03, .012); hG.scale.setScalar(.74); h.add(hG);
+  const hd = new THREE.Group(); hd.position.set(0, -1.03 + .06/.74, 0); hG.add(hd); { const h = hd;
+  const SKD = _c.setHex(SK).multiplyScalar(.8).getHex(), SKS = _c.setHex(SK).multiplyScalar(.6).getHex();
+  part(GE.head, t === 'dev' ? 0xb89a7a : SK, .125, .15, .135, 0, 1.11, .005, h);
+  part(GE.sph, SK, .072, .05, .07, 0, 1.0, .062, h);                                                    // cene ve cene kemigi
+  [-.045, .045].forEach(x => part(GE.jt, SK, .03, .022, .02, x, 1.065, .112, h));                     // elmacik kemikleri
+  const ns = part(GE.cone4, SKD, .024, .06, .03, 0, 1.085, .142, h); ns.rotation.x = -.25;              // burun (kemerli kama)
+  part(GE.jt, SK, .02, .014, .016, 0, 1.06, .145, h);                                                  // burun ucu
+  [-.047, .047].forEach(x => { part(GE.jt, SKS, .026, .016, .012, x, 1.118, .118, h);                 // goz cukuru (golge)
+    part(GE.jt, 0x1c1612, .011, .011, .008, x, 1.118, .126, h); });                                    // goz bebegi
+  part(GE.box, HAIR, .11, .014, .022, 0, 1.15, .125, h);                                               // kas cizgisi
+  part(GE.box, _c.setHex(SK).multiplyScalar(.62).lerp(_c2.setHex(0x8a3a30), .35).getHex(), .045, .01, .012, 0, 1.025, .128, h);   // dudak
+  [-.125, .125].forEach(x => part(GE.jt, SKD, .02, .036, .024, x, 1.1, -.005, h));                    // kulaklar
+  part(GE.hair, HAIR, .136, .158, .146, 0, 1.12, -.008, h);                                            // sac: kafatasini saran kabuk
   }
-  part(GE.box, GOLDM, .07, .06, .02, 0, .5, .14, h);                                                  // kemer tokasi
+  part(GE.box, GOLDM, .06, .05, .02, 0, .5, .158, h);                                                 // kemer tokasi
   if (!knight && t !== 'mehter'){
     if (dress === 'kaftan') part(GE.skirt, tc, .5, mounted ? .22 : .36, .36, 0, mounted ? .42 : .34, 0, h);           // uzun kaftan etegi
     else if (dress === 'coat' && !mounted){ part(GE.box, tc, .2, .32, .04, -.1, .36, -.14, h); part(GE.box, tc, .2, .32, .04, .1, .36, -.14, h); }   // ceket kuyrugu
@@ -795,8 +922,10 @@ function human(par, base, t, team, mounted, look, bearer){
   const nat = window.DATA.FACTIONS[S.fac[team]] || {}, hairC = [0x6a4a2a, 0xc9a45a, 0x8a3a1a, 0x2a2018][RIGHV % 4];
   // milli gorunum: uzun sac, sakal, gogus haci
   if (nat.hair === 'long' && t !== 'sovalye'){ part(GE.box, nat.hair === 'long' && S.fac[team] === 'viking' ? hairC : 0x3a2a1c, .3, .4, .1, 0, .98, -.12, hd); if (S.fac[team] === 'viking') [-.1, .1].forEach(x => part(GE.box, hairC, .05, .3, .05, x, .88, .1, hd)); }
-  if (nat.beard && t !== 'sovalye'){ const bcol = S.fac[team] === 'viking' ? hairC : HAIR; part(GE.box, bcol, .17, .12, .07, 0, .995, .12, hd); part(GE.box, bcol, .13, .025, .03, 0, 1.06, .14, hd); }
-  else if (grp !== 'east' && t !== 'sovalye' && RIGHV % 2) part(GE.box, HAIR, .11, .025, .03, 0, 1.062, .138, hd);   // biyik
+  if (nat.beard && t !== 'sovalye'){ const bcol = S.fac[team] === 'viking' ? hairC : HAIR;
+    part(GE.sph, bcol, .1, .085, .075, 0, .99, .075, hd); part(GE.jt, bcol, .065, .055, .05, 0, .955, .1, hd);   // sakal cene hattini sarar
+    [-1, 1].forEach(sd => { const m = part(GE.jt, bcol, .035, .012, .016, sd*.026, 1.04, .14, hd); m.rotation.z = sd*.35; }); }   // biyik
+  else if (grp !== 'east' && t !== 'sovalye' && RIGHV % 2) [-1, 1].forEach(sd => { const m = part(GE.jt, HAIR, .034, .011, .015, sd*.025, 1.042, .138, hd); m.rotation.z = sd*.3; });   // biyik
   if (nat.cross && !knight){ part(GE.box, nat.cross, .06, .34, .02, 0, .74, .135, h); part(GE.box, nat.cross, .28, .06, .02, 0, .8, .135, h); }
   if (knight && nat.cross){ part(GE.box, nat.cross, .06, .32, .02, 0, .7, .165, h); part(GE.box, nat.cross, .26, .06, .02, 0, .76, .165, h); }
   hat(hd, t, look, tc2, metal, S.fac[team]);
@@ -819,21 +948,10 @@ function human(par, base, t, team, mounted, look, bearer){
     const fl = bearer === true ? banner(h, S.fac[team], 0, .15, .33, 3.1, 1.0) : null;
     return {h:root, legs, arm, rest:-.6, an:'none', flag:fl};
   }
-  if (t === 'mizrak' && nat.shield && nat.shield !== 'kite' && nat.shield !== 'heater'){
-    const sh = nat.shield;
-    if (sh === 'scutum') part(GE.box, tc2, .06, .62, .4, -.32, .76, .12, h);
-    else { const d = part(GE.cyl, sh === 'hoplite' ? 0xb88a3a : tc2, sh === 'hoplite' ? .34 : .27, .05, sh === 'hoplite' ? .34 : .27, -.32, .8, .1, h); d.rotation.z = Math.PI/2;
-      if (sh === 'hoplite'){ const e2 = part(GE.cyl, tc2, .16, .052, .16, -.325, .8, .1, h); e2.rotation.z = Math.PI/2; } }
-  }
+  if (t === 'mizrak' && nat.shield && nat.shield !== 'kite' && nat.shield !== 'heater') shield(h, nat.shield, tc2, metal, null, false);
   if (t === 'piyade' || t === 'kahraman'){
     const sc = t === 'kahraman' ? GOLDM : tc2, sh = nat.shield || 'box';
-    if (sh === 'round'){ const d = part(GE.cyl, sc, .28, .05, .28, -.32, .78, .1, h); d.rotation.z = Math.PI/2; part(GE.sph, metal, .06, .06, .06, -.35, .78, .1, h); }
-    else if (sh === 'hoplite'){ const d = part(GE.cyl, 0xb88a3a, .34, .05, .34, -.32, .8, .1, h); d.rotation.z = Math.PI/2; const e2 = part(GE.cyl, sc, .16, .052, .16, -.325, .8, .1, h); e2.rotation.z = Math.PI/2; }
-    else if (sh === 'scutum'){ part(GE.box, sc, .07, .78, .5, -.32, .76, .12, h); part(GE.sph, GOLDM, .07, .07, .07, -.36, .76, .12, h); part(GE.box, GOLDM, .072, .05, .48, -.32, .98, .12, h); }
-    else if (sh === 'kite'){ part(GE.box, sc, .06, .5, .4, -.32, .84, .12, h); const k2 = part(GE.cone4, sc, .03, .4, .2, -.32, .39, .12, h); k2.rotation.x = Math.PI; part(GE.jt, metal, .05, .05, .03, -.36, .84, .12, h); }
-    else if (sh === 'heater'){ part(GE.box, sc, .06, .42, .42, -.32, .84, .12, h); const k2 = part(GE.cone4, sc, .03, .24, .21, -.32, .51, .12, h); k2.rotation.x = Math.PI;
-      if (nat.cross){ part(GE.box, nat.cross, .065, .5, .07, -.33, .78, .12, h); part(GE.box, nat.cross, .065, .07, .36, -.33, .88, .12, h); } }
-    else part(GE.box, sc, .06, .55, .42, -.3, .76, .12, h);
+    shield(h, sh, sc, metal, nat.cross, t === 'kahraman');
   }
   let armL = null;
   if (!(t === 'piyade' || t === 'kahraman')){ armL = new THREE.Group(); armL.position.set(-.27, .95, 0); h.add(armL); armParts(armL, armUp, knight ? metal : SK, knight, metal, armLo); armL.rotation.set(-.08, 0, .06); }
@@ -865,31 +983,30 @@ function hcMane(col){ const c = _c.setHex(col); return (c.r + c.g + c.b) > 2.2 ?
 function horse(par, col, cap, noHead){
   const g = new THREE.Group(); par.add(g);
   const dk = _c.setHex(col).multiplyScalar(.7).getHex();
-  part(GE.hbody, cap || col, .3, .31, .68, 0, 1.02, -.02, g);                                        // yuvarlak govde
-  part(GE.hbody, col, .27, .29, .3, 0, 1.06, .42, g);                                                // gogus
-  part(GE.hbody, col, .27, .28, .3, 0, 1.06, -.48, g);                                               // sagri
+  part(GE.hbarrel, cap || col, .3, .33, 1.42, 0, 1.07, -.03, g);                                     // govde: sagri, sirt, gogus tek parca
+  [-1, 1].forEach(sd => { part(GE.hbody, cap || col, .12, .2, .16, sd*.1, 1.0, .44, g);                  // omuz / gogus kaslari (govdeye gomulu)
+    part(GE.hbody, cap || col, .14, .22, .24, sd*.11, 1.07, -.4, g); });                               // kalca kaslari
   if (cap){ part(GE.skirt, cap, .7, .5, 1.3, 0, .86, -.02, g); part(GE.cyl, GOLDM, .39, .04, .72, 0, .62, -.02, g); }   // kosum ortusu, yaldiz kenar
   if (!noHead){
-    const nk = part(GE.hneck, col, .3, .66, .36, 0, 1.42, .62, g); nk.rotation.x = .55;                  // boyun: govdeye genis baglanir
-    const hd = part(GE.hhead, col, .19, .56, .24, 0, 1.58, .93, g); hd.rotation.x = 1.75;                 // bas: alindan burna incelir
-    part(GE.jt, col, .13, .12, .15, 0, 1.6, .8, g);                                                        // yanak / cene kemigi
-    [-.06, .06].forEach(x => part(GE.jt, 0x1a120c, .025, .02, .02, x, 1.45, 1.2, g));                    // burun delikleri
-    part(GE.box, dk, .16, .14, .2, 0, 1.53, 1.13, g);                                                 // burun
-    [-.07, .07].forEach(x => part(GE.cone4, dk, .04, .14, .04, x, 1.8, .8, g));                        // kulaklar
+    const nk = part(GE.hneck, col, .25, .78, .5, 0, 1.46, .62, g); nk.rotation.x = .62;                  // boyun: govdeye genis baglanir, yukari incelir
+    const hd = part(GE.hhead, col, .17, .58, .24, 0, 1.66, .94, g); hd.rotation.x = 2.0;                 // bas: genis alin, uzun ince yuz
+    part(GE.hbody, col, .1, .12, .14, 0, 1.68, .86, g);                                                   // yanak / cene kemigi
+    part(GE.hbody, dk, .085, .085, .1, 0, 1.47, 1.16, g);                                               // burun ucu (koyu, yumusak)
+    [-.05, .05].forEach(x => part(GE.jt, 0x1a120c, .02, .02, .015, x, 1.46, 1.25, g));                   // burun delikleri
+    [-.06, .06].forEach(x => { const e = part(GE.cone4, dk, .035, .13, .03, x, 1.88, .8, g); e.rotation.x = -.2; });   // kulaklar
     const mc = hcMane(col);
-    for (let i = 0; i < 4; i++){ const mn = part(GE.box, mc, .06, .2, .14, 0, 1.36 + i*.12, .5 + i*.11, g); mn.rotation.x = .55; }   // yele
+    { const mn = part(GE.box, mc, .05, .14, .62, 0, 1.6, .55, g); mn.rotation.x = -.85; }                   // yele: boyun boyunca ince sirt
     part(GE.box, mc, .1, .1, .06, 0, 1.78, .9, g);                                                    // perce
-    [-.11, .11].forEach(x => part(GE.box, 0x120c08, .03, .04, .04, x, 1.66, 1.0, g));                 // gozler
-    part(GE.box, 0x2a1d12, .22, .03, .03, 0, 1.6, 1.02, g); part(GE.box, 0x2a1d12, .22, .03, .03, 0, 1.47, 1.18, g);   // yular
-    [-1,1].forEach(sd => { const rn = part(GE.box, 0x2a1d12, .02, .02, .75, sd*.12, 1.48, .82, g); rn.rotation.x = .38; });   // dizgin
+    [-.1, .1].forEach(x => part(GE.sph, 0x120c08, .018, .024, .024, x, 1.72, .96, g));                 // gozler
+    { const hb = part(GE.box, 0x2a1d12, .2, .025, .025, 0, 1.62, 1.02, g); hb.rotation.x = .4; part(GE.box, 0x2a1d12, .19, .025, .025, 0, 1.5, 1.15, g); }   // yular
+    [-1,1].forEach(sd => { const rn = part(GE.box, 0x2a1d12, .015, .015, .62, sd*.1, 1.5, .78, g); rn.rotation.x = -.12; });   // dizgin: agizliktan binicinin eline
   }
   // kuyruk: sagridan cikan kok + asagi dokulen gur kil (sallanmaz, ek cizim yok)
-  { const mc = hcMane(col); const r0 = part(GE.tcone, mc, .08, .26, .09, 0, 1.17, -.8, g); r0.rotation.x = -.9;
-    const t1 = part(GE.tcone, mc, .17, .4, .2, 0, 1.0, -.86, g); t1.rotation.x = Math.PI - .2;
-    const t2 = part(GE.tcone, mc, .22, .38, .24, 0, .66, -.93, g); t2.rotation.x = Math.PI - .12; }
+  { const mc = hcMane(col); const r0 = part(GE.farm, mc, .09, .22, .09, 0, 1.24, -.74, g); r0.rotation.x = -.7;   // kuyruk koku
+    const t1 = part(GE.calf, mc, .12, .62, .08, 0, .92, -.82, g); t1.rotation.x = .12; }                        // asagi dokulen kil
   [-1,1].forEach(sd => { const st = part(GE.box, 0x2a1d12, .02, .36, .02, sd*.36, 1.12, .02, g); st.rotation.z = sd*.2; part(GE.box, IRON, .1, .03, .1, sd*.41, .93, .05, g); });   // uzengi
   part(GE.box, 0x2a1d12, .5, .04, .04, 0, 1.14, .58, g);                                             // gogus kayisi
-  part(GE.box, cap ? cap : 0x5a3a22, .44, .07, .5, 0, 1.36, -.04, g);                               // eyer oturagi
+  part(GE.hbody, cap ? cap : 0x5a3a22, .23, .055, .27, 0, 1.36, -.04, g);                             // eyer oturagi
   [-1,1].forEach(sd => { const fl = part(GE.box, cap ? cap : 0x5a3a22, .02, .3, .46, sd*.27, 1.2, -.04, g); fl.rotation.z = -sd*.28; });   // eyer kanatlari
   part(GE.box, 0x4a2e1a, .3, .14, .07, 0, 1.44, .2, g); part(GE.box, 0x4a2e1a, .34, .18, .07, 0, 1.46, -.29, g);   // on/arka kas part(GE.box, 0x3a2a1a, .52, .04, .08, 0, 1.0, .1, g);
   const legs = [[-.16,.42],[.16,.42],[-.16,-.46],[.16,-.46]].map(([x,z]) => limb(g, x, .82, z, .82, .11, col, true));
@@ -1040,7 +1157,7 @@ function rig(type, team, flagged, hv){
 /* ---------- sablonlar ve InstancedMesh ---------- */
 const TPL = new Map();
 const IDM = new THREE.Matrix4();
-function instMesh(geo, material, cap){ const m = new THREE.InstancedMesh(geo, material, cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; layer.add(m); return m; }
+function instMesh(geo, material, cap){ const m = new THREE.InstancedMesh(geo, material, cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; m.castShadow = m.receiveShadow = true; layer.add(m); return m; }
 function template(type, team, flagged, hv){
   const key = type + '|' + team + '|' + (flagged | 0) + '|' + hv;
   let T = TPL.get(key); if (T) return T;
@@ -1288,7 +1405,7 @@ function buildDecor(b){
   tmp.updateMatrixWorld(true);
   const items = [];
   tmp.traverse(o => { if (o.isMesh && !o.material.map) items.push({geo:o.geometry, m:o.matrixWorld.clone(), col:o.material.color.getHex()}); });
-  decor.add(new THREE.Mesh(bake(items), Q === QL[3] ? DMAT : VMAT));
+  { const dm = new THREE.Mesh(bake(items), Q === QL[3] ? DMAT : VMAT); dm.castShadow = dm.receiveShadow = true; decor.add(dm); }
   // savas alaninin her yerinde cim, cicek: iklime gore yogunluk ve renk (iki cizim)
   { const dry = e.trees === 'palm' || e.trees === 'kaya', base = new THREE.Color(e.ground || 0x7a8a5a), M = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), cc = new THREE.Color();
     const want = Math.round((snow ? 700 : dry ? 5000 : 9000)*N*(IOS ? .55 : 1)), gm = new THREE.InstancedMesh(GE.tuft, GRASSMAT, want); let n = 0;
@@ -1474,7 +1591,10 @@ let arFree = [], stuckQ = [];
 function arrowsReset(){ arFree = []; for (let i = ARCAP - 1; i >= 0; i--){ arFree.push(i); arrows.setMatrixAt(i, HID); } stuckQ = []; arrows.instanceMatrix.needsUpdate = true; }
 function arrowMatrix(i, x, y, z, vx, vy, vz){ _d.set(vx, vy, vz).normalize(); _q.setFromUnitVectors(ZAX, _d); _m.compose(_t.set(x, y + hY(x, z), z), _q, ONE); arrows.setMatrixAt(i, _m); }
 // golgeler: tek InstancedMesh
-shMat.color.setHex(0xffffff); shMat.opacity = .42;
+shMat.color.setHex(0xffffff); shMat.opacity = 1;
+shMat.map = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(30,30,30,.5)'); g.addColorStop(.5, 'rgba(30,30,30,.3)'); g.addColorStop(.72, 'rgba(255,255,255,0)'); g.addColorStop(.8, 'rgba(255,255,255,.62)');
+  g.addColorStop(.88, 'rgba(255,255,255,.62)'); g.addColorStop(.97, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 const SHCAP = 900, shadows = new THREE.InstancedMesh(GE.blob, shMat, SHCAP);
 const SHC = [new THREE.Color(), new THREE.Color()];
 shadows.frustumCulled = false; shadows.instanceMatrix.setUsage(THREE.DynamicDrawUsage); shadows.renderOrder = 1; scene.add(shadows);
@@ -1810,7 +1930,7 @@ function load(b, placed){
   fightT = 0; waveI = 0; breached = false; eRsv = false;
   gold = b.gold; stack = []; side = 0; sel = b.units[0];
   zone.material.color.setHex(TC[0][0]); placeZone(15);
-  for (let i = 0; i < 2; i++) SHC[i].setHex(TC[i][0]).multiplyScalar(.55);
+  for (let i = 0; i < 2; i++) SHC[i].setHex(TC[i][0]);
   $('tName').innerHTML = esc(t('battle.' + b.id + '.name')) + '<small>' + esc(fname(b.sides[0]) + ' - ' + fname(b.sides[1])) + '</small>';
   $('hint').textContent = t('battle.' + b.id + '.tip');
   { const hn = $('hint'); hn.classList.remove('off'); clearTimeout(hn._t); hn._t = setTimeout(() => hn.classList.add('off'), 7000); hn.onclick = () => hn.classList.add('off'); }
@@ -2225,7 +2345,7 @@ function frame(now){
       $('bFire').classList.toggle('cd', ctlU.cd > 0);
     }
   }
-  placeCam(rdt); sky.position.copy(cam.position); sunSpr.position.copy(sun.position).normalize().multiplyScalar(560).add(cam.position); R.render(scene, cam);
+  placeCam(rdt); sky.position.copy(cam.position); sunSpr.position.copy(SUND).multiplyScalar(560).add(cam.position); followSun(); R.render(scene, cam);
 }
 applyQuality(); resize(); setCam('free'); applyLang(); arrowsReset(); load(BID('malazgirt')); camReset(); setPhase('menu'); requestAnimationFrame(frame);
 window.__ts = {scene, decor, layer, S, R, O, step, fighting, total, load:b => load(b), BATTLES, TPL, BID, setCam, setPhase, fight:() => fight(), H, spawn, form, UD, get phase(){ return phase; }, finish:() => finish()};

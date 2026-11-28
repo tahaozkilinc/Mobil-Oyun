@@ -68,6 +68,16 @@ Test modu: `web/config.js` icinde `testUnlockAll: 1` butun premium savaslari aca
   milli ten `SKINS/SKG`, organik govde `ORG` lathe geometrileri, eklemli uzuvlar `armParts/legParts`,
   gercek bacak orani `LEGX/LEGK`), `horse()`, `elephant()`, `shipRig()` (dumen carki/yeke pivotu),
   `hat()` (milli baslik), `stdPole()` (tug/kartal).
+- **Anatomi (Kasim 2026 guncellemesi)**: `ORG.torso` (genis omuz, ince bel, egimli trapez), `uarm/farm`
+  (deltoid, pazi, on kol), `thigh/calf` (baldir kasi arkada), `foot` (duz taban), `hand`, `hair` (kafatasini
+  saran sac), `helm` (konik/kubbe migfer), `wrap` (sarik katlari, kemer, kusak). Yuz: golgeli goz cukuru,
+  kemerli burun, cene, kulak; sakal/biyik yumusak kitle. Kalkanlar `shield()`: kite, heater, scutum, yuvarlak
+  (kubbeli, kenarli, umbolu), kolda one-sola donuk. At: tek parca govde `hbarrel`, kasli bacak `hleg`, tirnak
+  `hoof`, uzun yuz, ince yele, dokulen kuyruk. Orta kalitede ayni bicimlerin seyrek kopyalari (`MED`, `SEGK=.6`),
+  dusuk kalitede kutu + kucuk yuz ayrintilari cizilmez.
+- **Isik**: ACES ton esleme (`toneMappingExposure` 1.08); yuksek kalitede gercek gunes golgesi (`applyShadows`,
+  golge kutusu kameranin baktigi alani izler: `followSun`). Ayak altinda yumusak temas golgesi + ince takim halkasi.
+  Ucgen olcumu (Istanbul, 229 birlik): yuksek ~840 bin, orta ~585 bin, dusuk ~337 bin.
 - **Cizim**: `template()` her tur+takim+varyant icin parcalari hareketli pivotlara gore birlestirir
   (`bake`, vertex rengi + ortam golgesi) ve her parca icin bir `InstancedMesh` olusturur.
   `drawUnits()` her karede matrisleri CPU'da hesaplar (yurume, kol sallama, beden egilmesi,
