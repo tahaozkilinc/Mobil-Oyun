@@ -79,6 +79,16 @@ check('iOS: dosya paylasimi kapali', /UIFileSharingEnabled<\/key>\s*<false\/>/.t
 check('iOS: PrivacyInfo.xcprivacy projede', (await exists('ios/App/App/PrivacyInfo.xcprivacy')) && /PrivacyInfo\.xcprivacy in Resources/.test(await rd('ios/App/App.xcodeproj/project.pbxproj')));
 check('iOS: izleme yok (NSPrivacyTracking=false)', /NSPrivacyTracking<\/key>\s*<false\/>/.test(await rd('ios/App/App/PrivacyInfo.xcprivacy')));
 
+// ---------- gizlilik sayfasi oyundaki metinle ayni mi ----------
+{
+  const vm = await import('node:vm'); const ctx = { window: {} };
+  vm.runInNewContext(await rd('web/strings.js'), ctx);
+  const page = (await exists('docs/privacy.html')) ? await rd('docs/privacy.html') : '';
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const paras = ['tr', 'en'].flatMap(l => ctx.window.STRINGS[l]['privacy.body'].split('\n\n'));
+  check('docs/privacy.html oyundaki gizlilik metniyle ayni (npm run privacy:page)', paras.every(x => page.includes('<p>' + esc(x) + '</p>')));
+}
+
 // ---------- depo ----------
 let tracked = [];
 try { tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n'); } catch (e) {}

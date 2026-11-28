@@ -26,7 +26,8 @@
     "test:smoke": "node tools/smoke.mjs",
     "test:balance": "node tools/balance.js",
     "version:bump": "node scripts/bump-version.mjs",
-    "test:native": "node tools/native-sim.mjs"
+    "test:native": "node tools/native-sim.mjs",
+    "privacy:page": "node scripts/make-privacy-page.mjs"
   },
   "dependencies": {
     "@capacitor/android": "8.6.2",

@@ -13,4 +13,5 @@ Ise baslamadan once oku: @docs/HANDOFF.md
 - Guvenlik: index.html'de satir ici script ve onclick= yok (CSP), dis adres yok, eval yok.
   Imza anahtari / sifre / RevenueCat gizli anahtari (sk_) repoya girmez; yalnizca GitHub Secrets.
 - android/ ve ios/ icindeki guvenlik ayarlarini degistirince `npm run verify` calistir.
+- Gizlilik metni degisirse `npm run privacy:page` (docs/privacy.html magaza adresi icin).
 - Magaza etigi: design/ethics-policy.md (ganimet kutusu, enerji zamanlayicisi, FOMO yok).
