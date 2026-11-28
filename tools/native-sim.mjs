@@ -106,9 +106,11 @@ r = await ev(() => window.__sim.configure);
 check('RevenueCat genel anahtar ve imza dogrulamasi ile kuruldu', r && r.apiKey === 'goog_SimTestKey123' && r.entitlementVerificationMode === 'INFORMATIONAL', r);
 check('daha once alinan urun sessizce geri geldi (cos_gold)', await ev(() => window.STORE.owns('cos_gold')));
 r = await ev(() => { document.getElementById('bStore').click(); const L = document.getElementById('sList');
-  return { prices: [...L.querySelectorAll('.tag')].map(x => x.textContent), buy: L.querySelectorAll('[data-buy]').length, sample: L.textContent.includes('rnek fiyat') }; });
+  return { prices: [...L.querySelectorAll('.tag')].map(x => x.textContent), buy: L.querySelectorAll('[data-buy]').length, sample: L.textContent.includes('rnek fiyat'),
+    priced: window.STORE.PRODUCTS.filter(p => p.id.startsWith('pack_') || p.id === 'full').length }; });
 check('magazada gercek fiyat, ornek fiyat yok', r.prices.some(p => p.includes('TRY 39.99')) && !r.sample, r);
-check('yalnizca fiyati gelen urunlerde satin al dugmesi', r.buy === 8, r);
+// sahte magaza yalnizca paketlere ve tam surume fiyat verir: dugme sayisi bunlarla ayni olmali (kozmetiklere dugme cikmaz)
+check('yalnizca fiyati gelen urunlerde satin al dugmesi', r.priced === 10 && r.buy === r.priced, r);
 r = await ev(async () => { window.__sim.cancelNext = true; const x = await window.STORE.buy('pack_efsane'); return { x, own: window.STORE.owns('pack_efsane') }; });
 check('iptal edilen satin alma hicbir sey acmaz', r.x.ok === false && r.x.reason === 'cancel' && !r.own, r);
 r = await ev(async () => { const x = await window.STORE.buy('pack_efsane'); return { x, own: window.STORE.owns('pack_efsane'), open: window.STORE.packOpen('efsane') }; });

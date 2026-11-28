@@ -16,13 +16,15 @@ window.STORE = (() => {
   const KEY = 'ts_save_v1';
   const PRODUCTS = [
     {id:'pack_efsane',  kind:'pack', pack:'efsane',  honor:500, sample:'39,99 TL'},
+    {id:'pack_turk',    kind:'pack', pack:'turk',    honor:400, sample:'29,99 TL'},
+    {id:'pack_kuzey',   kind:'pack', pack:'kuzey',   honor:500, sample:'34,99 TL'},
     {id:'pack_antik',   kind:'pack', pack:'antik',   honor:300, sample:'24,99 TL'},
     {id:'pack_orta',    kind:'pack', pack:'orta',    honor:400, sample:'29,99 TL'},
     {id:'pack_osmanli', kind:'pack', pack:'osmanli', honor:600, sample:'49,99 TL'},
     {id:'pack_tufek',   kind:'pack', pack:'tufek',   honor:400, sample:'34,99 TL'},
     {id:'pack_deniz',   kind:'pack', pack:'deniz',   honor:500, sample:'39,99 TL'},
     {id:'pack_asya',    kind:'pack', pack:'asya',    honor:500, sample:'39,99 TL'},
-    {id:'full',         kind:'bundle', grants:['pack_efsane','pack_antik','pack_orta','pack_osmanli','pack_tufek','pack_asya','pack_deniz'], honor:null, sample:'149,99 TL'},
+    {id:'full',         kind:'bundle', grants:['pack_efsane','pack_turk','pack_kuzey','pack_antik','pack_orta','pack_osmanli','pack_tufek','pack_asya','pack_deniz'], honor:null, sample:'179,99 TL'},
     {id:'cos_gold',     kind:'cosmetic', slot:'gold', honor:null, sample:'19,99 TL'},
     {id:'cos_green',    kind:'cosmetic', slot:'color', color:[0x2f7d3a,0x15401c], honor:100, sample:null},
     {id:'cos_purple',   kind:'cosmetic', slot:'color', color:[0x6b2d8c,0x351347], honor:100, sample:null},

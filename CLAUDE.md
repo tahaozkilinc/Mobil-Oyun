@@ -5,7 +5,7 @@ Ise baslamadan once oku: @docs/HANDOFF.md
 ## Kisa ozet
 - Oyun: `web/` (JavaScript + three.js r128, derleme adimi yok). Mobil kopru: `bridge/native.js`.
 - Paket: `npm run build` -> `dist/` (yayin: testUnlockAll=0, kucultulmus). `npx cap sync` dist'i android/ ve ios/'a kopyalar.
-- Test: `npm test` (denge, guvenlik denetimi, 34 savas duman testi, kopru testi). CI: `.github/workflows/mobil.yml`.
+- Test: `npm test` (denge, guvenlik denetimi, 45 savas duman testi, kopru testi). CI: `.github/workflows/mobil.yml`.
 
 ## Kurallar
 - Cikti dosyalarinda yabanci karakter yok (emoji, kutu cizim, Kiril vb.). Turkce harfler serbest; kod yorumlari ASCII Turkce.

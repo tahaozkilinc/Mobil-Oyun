@@ -20,6 +20,8 @@ window.DATA = (() => {
     kentaur:  {cost:28, hp:150, dmg:14, rng:12,  spd:5.0, cd:1.3, r:.6,  mount:1, kite:1, proj:'ok'},
     dev:      {cost:150,hp:1500,dmg:60, rng:1.3, spd:1.8, cd:2.0, r:1.3, trample:3.2, knock:10, fear:1, elite:1, scale:2.6},
     komutan:  {cost:0,  hp:450, dmg:24, rng:.7,  spd:4.0, cd:1.0, r:.6,  mount:1, cmd:1, elite:1},
+    // dev bey: tek basina bir ordu olan efsanevi dev (Tepegoz, Grendel, Surtr); dusmanin komutani sayilir
+    devbey:   {cost:0,  hp:2200,dmg:60, rng:1.5, spd:1.9, cd:2.2, r:1.4, trample:3.0, knock:11, fear:1, cmd:1, elite:1, scale:2.9},
     // komutanin sancaktarlari: kendi baslarina yurur, komutani geriden izler, savasmaz (sancak tasir)
     sancaktar:{cost:0,  hp:140, dmg:0,  rng:0,   spd:3.8, cd:99,  r:.4,  support:1, bearer:1},
     sancakatli:{cost:0, hp:180, dmg:0,  rng:0,   spd:4.4, cd:99,  r:.6,  support:1, bearer:1, mount:1},
@@ -88,6 +90,22 @@ window.DATA = (() => {
     wei:      {c:[0x2a4a8a,0x111f44], look:'tang'},
     joseon:   {c:[0x1f4f9a,0xc8321f], look:'tang', buff:{kalyon:{hp:1.7,dmg:1.45,rng:1.1}, amiraly:{hp:1.5}}},
     japon:    {c:[0xefe8d6,0xb3241f], look:'kabuto', buff:{kadirga:{spd:1.1}}},
+    // efsane ve yeni tarihi milletler
+    sparta:   {c:[0xa8261c,0x5a120c], look:'crest', buff:{mizrak:{hp:1.4,dmg:1.25}, piyade:{hp:1.35}}},
+    argos:    {c:[0x2f5f9e,0x172f50], look:'crest', buff:{kahraman:{dmg:1.1}}},
+    thebai:   {c:[0x6a2f7a,0x351640], look:'crest'},
+    asir:     {c:[0x31507a,0xd4b21c], look:'nasal', buff:{kahraman:{hp:1.2,dmg:1.1}, piyade:{hp:1.15}}},
+    vanir:    {c:[0x3f7a3a,0xc9a23a], look:'nasal', buff:{okcu:{rng:1.15}}},
+    geat:     {c:[0x3a5a7a,0xb8b8b0], look:'nasal', buff:{kahraman:{dmg:1.5}}},
+    grendel:  {c:[0x3a3a30,0x1a1a14], look:'bare', buff:{devbey:{hp:.75, armor:.4}}},
+    jotun:    {c:[0x6a7a86,0x2a3238], look:'bare', buff:{devbey:{dmg:1.1}}},
+    oguz:     {c:[0x2f6fb0,0xe9e6df], look:'mogol', buff:{atliokcu:{dmg:1.15}, kahraman:{hp:1.15}}},
+    urum:     {c:[0x7a2a6a,0xd4b21c], look:'nasal'},
+    oguzbey:  {c:[0x2a8a8a,0xd4b21c], look:'mogol', buff:{kahraman:{dmg:1.25}}},
+    tepegoz:  {c:[0x4a4038,0x241e18], look:'bare', buff:{devbey:{hp:1.2, arrowproof:.15}}},
+    kirgiz:   {c:[0xc8321f,0xe3b23c], look:'mogol', buff:{atli:{hp:1.15}, kahraman:{hp:1.2}}},
+    kitay:    {c:[0xd4a21c,0x8a1f14], look:'tang'},
+    sirp:     {c:[0xb3241f,0xe9e6df], look:'nasal', buff:{sovalye:{hp:1.1}}},
     kirmizi:  {c:[0xc23a2b,0x7d1f16], look:'nasal'},
     mavi:     {c:[0x2f62b8,0x1c3c78], look:'nasal'}
   };
@@ -110,17 +128,24 @@ window.DATA = (() => {
     abbasi:{beard:1, shield:'round', music:'horn_east'}, tang:{beard:1, music:'gong'}, hint:{beard:1, shield:'round', music:'horn_east'},
     memluk:{beard:1, shield:'round', std:'tug', music:'turkic'}, mogol:{beard:1, std:'tug', music:'turkic'}, babur:{beard:1, std:'tug', music:'turkic'},
     lodi:{beard:1, shield:'round', music:'horn_east'}, tokugawa:{sashi:1, music:'taiko'}, ishida:{sashi:1, music:'taiko'},
-    wu:{beard:1, music:'gong'}, wei:{beard:1, music:'gong'}, joseon:{beard:1, music:'gong'}, japon:{sashi:1, music:'taiko'}
+    wu:{beard:1, music:'gong'}, wei:{beard:1, music:'gong'}, joseon:{beard:1, music:'gong'}, japon:{sashi:1, music:'taiko'},
+    sparta:{shield:'hoplite', beard:1, hair:'long', music:'lyre'}, argos:{shield:'hoplite', beard:1, music:'horn_ancient'}, thebai:{shield:'hoplite', beard:1, music:'horn_ancient'},
+    asir:{hair:'long', beard:1, shield:'round', std:'raven', music:'viking'}, vanir:{hair:'long', beard:1, shield:'round', music:'viking'}, geat:{hair:'long', beard:1, shield:'round', music:'viking'},
+    grendel:{hair:'long', beard:1, giant:1, music:'giant'}, jotun:{hair:'long', beard:1, giant:1, music:'giant'}, tepegoz:{hair:'long', giant:1, music:'giant'},
+    oguz:{beard:1, shield:'round', std:'tug', music:'turkic'}, urum:{shield:'kite', beard:1, music:'horn_euro'}, oguzbey:{beard:1, shield:'round', std:'tug', music:'turkic'},
+    kirgiz:{beard:1, shield:'round', std:'tug', music:'turkic'}, kitay:{beard:1, music:'gong'}, sirp:{shield:'heater', beard:1, music:'horn_euro'}
   };
   Object.keys(NAT).forEach(k => Object.assign(FACTIONS[k], NAT[k]));
 
   // Her cagin ilk savaslari ucretsiz (oynayarak acilir); son ve buyuk savaslar o cagin paketiyle acilir.
-  const ERAS = ['efsane','antik','orta','osmanli','tufek','asya','deniz'];
+  // Mitolojik caglar kulture gore: Yunan efsaneleri, Turk destanlari, Kuzey (Iskandinav) efsaneleri; sonra tarih
+  const ERAS = ['efsane','turk','kuzey','antik','orta','osmanli','tufek','asya','deniz'];
 
   // Arazi (terrain): oyuncu +z tarafinda, dusman -z. Savas alani |x|<48, |z|<42.
   //  hill {x,z,r,y}  ridge {z,w,y} (x boyunca)  riverX {x,w} (z boyunca akar)  riverZ {z,w}  sea {z, side:+1|-1}  seaX {x, side}  island {x,z,r,y}
   // marks: cevredeki simge yapilar.  naval: deniz savasi (zemin su).  bounds: alanin yan siniri.
   // enemy: [birlik, adet, sutun, x, z]   mods: taraf bazli kosullar   walls: sur hatti   waves: takviye birlikleri
+  // cmdTypes: [oyuncu, dusman] komutan turu; null = komutan yok (dev bey zaten dusman listesinde)
   const BATTLES = [
     {id:'kentaur', era:'efsane', year:'myth', sides:['lapit','kentaur'], diff:1, gold:600,
      units:['piyade','mizrak','okcu','kahraman'],
@@ -130,14 +155,52 @@ window.DATA = (() => {
      units:['kahraman','piyade','mizrak','okcu','araba'],
      env:{ground:0xc8b47e, sky:0xe6d7b4, trees:'zeytin', terrain:[{h:'hill',x:0,z:-78,r:34,y:9},{h:'seaX',x:86,side:1},{h:'riverX',x:-76,w:5}], marks:['troy','ships']},
      enemy:[['kahraman',1,1,0,-7],['araba',6,6,0,-5],['piyade',30,15,0,-9],['okcu',12,12,0,-15]]},
+    {id:'thebai', era:'efsane', year:'myth', sides:['argos','thebai'], diff:2, gold:950,
+     units:['kahraman','piyade','mizrak','okcu','araba'],
+     env:{ground:0xb8a672, sky:0xe4d6b2, trees:'zeytin', terrain:[{h:'hill',x:-100,z:-120,r:40,y:12},{h:'riverX',x:74,w:4}], marks:['thebes']},
+     enemy:[['kahraman',1,1,0,-6],['araba',6,6,0,-4],['mizrak',12,6,0,-9],['piyade',16,8,0,-12],['okcu',10,10,0,-16]]},
     {id:'gigant', era:'efsane', year:'myth', sides:['olimpos','devler'], diff:3, gold:1400, premium:1,
      units:['kahraman','piyade','mizrak','okcu','kentaur'],
      env:{ground:0x7f7a72, sky:0x8f86a8, trees:'kaya', terrain:[{h:'hill',x:-30,z:-80,r:30,y:10},{h:'hill',x:40,z:-70,r:24,y:8}], marks:['olympus','temple']},
      enemy:[['dev',4,4,0,-9],['piyade',18,9,0,-13]]},
+    // ---- Turk destanlari ----
+    {id:'oguz', era:'turk', year:'myth', sides:['oguz','urum'], diff:1, gold:850,
+     units:['kahraman','atliokcu','atli','okcu','mizrak'],
+     env:{ground:0xa6a46a, sky:0xcddae2, trees:'cam', terrain:[{h:'riverX',x:-80,w:10},{h:'hill',x:110,z:-110,r:50,y:16}], marks:['tianshan','kurgan']},
+     enemy:[['sovalye',6,6,0,-7],['mizrak',12,6,0,-10],['piyade',16,8,0,-13],['okcu',8,8,0,-17]]},
+    {id:'tepegoz', era:'turk', year:'myth', sides:['oguzbey','tepegoz'], diff:2, gold:700, cmdTypes:['komutan', null],
+     units:['kahraman','piyade','mizrak','okcu','atli'],
+     env:{ground:0x8c9a5c, sky:0xb6c2c6, trees:'cam', terrain:[{h:'hill',x:-34,z:-74,r:26,y:14},{h:'hill',x:40,z:-84,r:30,y:16}], marks:['zagros','kurgan']},
+     enemy:[['devbey',1,1,0,-12]]},
+    {id:'manas', era:'turk', year:'myth', sides:['kirgiz','kitay'], diff:3, gold:1250, premium:1, big:1,
+     units:['kahraman','atli','atliokcu','mizrak','okcu'],
+     env:{ground:0xa9a06a, sky:0xd6d2b6, trees:'cam', terrain:[{h:'hill',x:-120,z:-100,r:50,y:18}], marks:['tianshan','pagoda']},
+     enemy:[['kahraman',1,1,0,-6],['mizrak',14,7,0,-8],['piyade',20,10,0,-11],['okcu',14,7,0,-15],['atli',6,3,-24,-9],['atli',6,3,24,-9]],
+     waves:[{t:28, units:[['piyade',14,7,0,-26],['okcu',8,8,0,-30]], msg:1}]},
+    // ---- Kuzey (Iskandinav) efsaneleri ----
+    {id:'vanir', era:'kuzey', year:'myth', sides:['asir','vanir'], diff:1, gold:800,
+     units:['kahraman','piyade','mizrak','okcu','atli'],
+     env:{ground:0x6f9454, sky:0xb6c8d2, trees:'cam', terrain:[{h:'riverZ',z:-74,w:6},{h:'hill',x:-100,z:-60,r:34,y:14}], marks:['forest_back','yggdrasil']},
+     enemy:[['kahraman',1,1,0,-6],['piyade',22,11,0,-9],['mizrak',10,10,0,-12],['okcu',12,12,0,-16]]},
+    {id:'beowulf', era:'kuzey', year:'myth', sides:['geat','grendel'], diff:2, gold:760, cmdTypes:['komutan', null],
+     units:['kahraman','piyade','mizrak','okcu'],
+     env:{ground:0x4f6a4a, sky:0x4a5a6c, trees:'cam', fog:1, terrain:[{h:'seaX',x:110,side:1},{h:'hill',x:-90,z:-70,r:40,y:12}], marks:['heorot','forest_back']},
+     enemy:[['devbey',1,1,0,-10],['piyade',16,8,0,-14]]},
+    {id:'ragnarok', era:'kuzey', year:'myth', sides:['asir','jotun'], diff:3, gold:1400, premium:1, big:1, cmdTypes:['komutan', null],
+     units:['kahraman','piyade','mizrak','okcu','atli'],
+     env:{ground:0xc6cbcc, sky:0x8a6a62, trees:'cam', snow:1, fog:1, terrain:[{h:'hill',x:-110,z:-90,r:44,y:20},{h:'hill',x:120,z:-110,r:50,y:22}], marks:['yggdrasil']},
+     enemy:[['devbey',1,1,0,-14],['dev',2,2,0,-9],['piyade',16,8,0,-11],['okcu',8,8,0,-17]],
+     waves:[{t:26, units:[['dev',1,1,0,-28],['piyade',10,5,0,-30]], msg:1}]},
     {id:'kades', era:'antik', year:-1274, sides:['hitit','misir'], diff:1, gold:620,
      units:['piyade','mizrak','okcu','araba'],
      env:{ground:0xc9b27a, sky:0xf0d6a2, trees:'palm', terrain:[{h:'riverX',x:76,w:6},{h:'hill',x:96,z:-44,r:16,y:7}], marks:['kadesh']},
      enemy:[['araba',10,10,0,-8],['piyade',20,10,0,-12],['okcu',12,12,0,-17]]},
+    {id:'termopylai', era:'antik', year:-480, sides:['sparta','pers'], diff:2, gold:640, bounds:16,
+     units:['mizrak','piyade','okcu'],
+     env:{ground:0xb5a272, sky:0xd8dfe0, trees:'zeytin', terrain:[{h:'seaX',x:22,side:1},{h:'hill',x:-44,z:0,r:22,y:26},{h:'hill',x:-40,z:-50,r:24,y:24},{h:'hill',x:-42,z:50,r:24,y:24}], marks:['xerxes']},
+     mods:{1:{morale:70}},
+     enemy:[['piyade',28,14,0,-8],['mizrak',8,8,0,-11],['okcu',12,12,0,-14]],
+     waves:[{t:22, units:[['piyade',16,8,0,-28],['mizrak',6,6,0,-31]], msg:1}]},
     {id:'gavgamela', era:'antik', year:-331, sides:['makedon','pers'], diff:2, gold:760,
      units:['mizrak','piyade','okcu','atli'],
      env:{ground:0xc2ad78, sky:0xe9d3a6, trees:'kaya', terrain:[{h:'hill',x:-140,z:-120,r:60,y:16},{h:'hill',x:120,z:-150,r:50,y:14}], marks:['zagros']}, mods:{1:{morale:80}},
@@ -146,6 +209,10 @@ window.DATA = (() => {
      units:['piyade','mizrak','okcu','atli'],
      env:{ground:0x9aa05a, sky:0xc4d6e0, trees:'zeytin', terrain:[{h:'riverX',x:-76,w:6},{h:'hill',x:84,z:-70,r:22,y:8}], marks:['cannae']},
      enemy:[['piyade',40,14,0,-7],['atli',3,1,-18,-8],['atli',3,1,18,-8]]},
+    {id:'zama', era:'antik', year:-202, sides:['roma','kartaca'], diff:3, gold:950, premium:1,
+     units:['piyade','mizrak','okcu','atli'],
+     env:{ground:0xc4ae78, sky:0xead6a8, trees:'palm', terrain:[{h:'hill',x:-110,z:-100,r:40,y:12},{h:'hill',x:100,z:-120,r:36,y:10}], marks:['cannae']},
+     enemy:[['fil',4,4,0,-6],['piyade',18,9,0,-10],['mizrak',8,8,0,-14],['atli',3,1,-24,-9],['atli',3,1,24,-9]]},
     {id:'stamford', era:'orta', year:1066, sides:['sakson','viking'], diff:1, gold:700,
      units:['piyade','mizrak','okcu','atli'],
      env:{ground:0x6f9a4c, sky:0xb9c9d2, trees:'cam', terrain:[{h:'riverZ',z:-70,w:5}], marks:['bridge','hedges']}, mods:{1:{morale:85}},
@@ -158,6 +225,11 @@ window.DATA = (() => {
      units:['atliokcu','atli','okcu','piyade','mizrak'],
      env:{ground:0xb0a462, sky:0xdccaa0, trees:'kaya', terrain:[{h:'hill',x:90,z:90,r:40,y:6}], marks:['suphan','malazgirt_kale']},
      enemy:[['sovalye',12,12,0,-7],['mizrak',8,8,0,-10.5],['piyade',20,10,0,-13],['okcu',8,8,0,-18]]},
+    {id:'miryokefalon', era:'orta', year:1176, sides:['selcuklu','bizans'], diff:2, gold:900, bounds:30,
+     units:['atliokcu','okcu','atli','piyade','mizrak'],
+     env:{ground:0xa69a68, sky:0xd2c9a6, trees:'kaya', terrain:[{h:'hill',x:-46,z:-10,r:20,y:16},{h:'hill',x:46,z:-14,r:20,y:16},{h:'hill',x:0,z:-90,r:40,y:20}], marks:['zagros']},
+     mods:{1:{morale:80, spd:.8}},
+     enemy:[['sovalye',8,8,0,-8],['piyade',18,9,0,-11],['mizrak',8,8,0,-14],['okcu',6,6,0,-18]]},
     {id:'hittin', era:'orta', year:1187, sides:['eyyubi','hacli'], diff:2, gold:860, premium:1,
      units:['atliokcu','atli','okcu','piyade','mizrak'],
      env:{ground:0xb9a070, sky:0xf2d8a0, trees:'kaya', terrain:[{h:'hill',x:-20,z:-66,r:14,y:13},{h:'hill',x:20,z:-62,r:13,y:12},{h:'seaX',x:-150,side:-1}], marks:['galilee','smoke']}, mods:{1:{morale:65, spd:.85}},
@@ -170,6 +242,10 @@ window.DATA = (() => {
      units:['okcu','mizrak','piyade','atli','sovalye'],
      env:{ground:0x739a4e, sky:0xbcc9d0, trees:'cam', marsh:1, terrain:[{h:'hill',x:-6,z:-24,r:22,y:3.5}], marks:['hedges']},
      enemy:[['sovalye',6,6,0,-7],['mizrak',12,6,0,-10],['piyade',14,7,0,-13],['okcu',8,8,0,-17]]},
+    {id:'kosova', era:'osmanli', year:1389, sides:['osmanli','sirp'], diff:1, gold:900,
+     units:['okcu','piyade','mizrak','atli','atliokcu','kazik','mehter'],
+     env:{ground:0x86a05a, sky:0xbfcfd8, trees:'cam', terrain:[{h:'riverX',x:-82,w:6},{h:'hill',x:90,z:-90,r:36,y:12}], marks:['villages']},
+     enemy:[['sovalye',12,12,0,-7],['piyade',16,8,0,-11],['mizrak',6,6,0,-14],['okcu',6,6,0,-17]]},
     {id:'nigbolu', era:'osmanli', year:1396, sides:['osmanli','hacli'], diff:2, gold:1000, bounds:32,
      units:['kazik','okcu','piyade','mizrak','atliokcu','atli','mehter'],
      env:{ground:0x8aa05a, sky:0xb9cbd6, trees:'cam', terrain:[{h:'riverZ',z:-78,w:14},{h:'hill',x:-40,z:-62,r:16,y:9},{h:'ridge',z:30,w:10,y:1.5}], marks:['nikopol']},

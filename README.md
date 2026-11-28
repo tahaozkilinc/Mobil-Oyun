@@ -1,7 +1,7 @@
 # Tarih Savaşları
 
 Tarihin ve efsanelerin büyük savaşlarını telefonda yeniden kur: ordunu yerleştir, savaşı başlat,
-istersen bir askeri ya da komutanı kendin yönet. 34 savaş, 7 çağ, Türkçe ve İngilizce.
+istersen bir askeri ya da komutanı kendin yönet. 45 savaş, 9 çağ, Türkçe ve İngilizce.
 
 - Oyun: `web/` (JavaScript + three.js), mobil paket: Capacitor 8 (Android + iOS)
 - Ayrıntılı rehber (kurulum, güvenlik, mağaza yayını): `docs/Tarih_Savaslari_Mobil_Yayin_Rehberi.pdf`

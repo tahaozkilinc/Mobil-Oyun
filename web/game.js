@@ -17,7 +17,7 @@ function stats(type, team){
   const base = UD[type], f = FD[S.fac[team]] || {}, b = (f.buff || {})[type] || {}, m = S.mod[team] || {};
   const s = Object.assign({}, base);
   s.hp = base.hp*(b.hp || 1)*(base.fixed ? 1 : C('hpScale')); s.dmg = base.dmg*(b.dmg || 1); s.rng = base.rng*(b.rng || 1);
-  s.spd = base.spd*(b.spd || 1)*(m.spd || 1); if (b.armor) s.armor = b.armor;
+  s.spd = base.spd*(b.spd || 1)*(m.spd || 1); if (b.armor) s.armor = b.armor; if (b.arrowproof) s.arrowproof = b.arrowproof;
   return (S.cache[key] = s);
 }
 function setup(facs, mods, sd, bx){
@@ -76,6 +76,7 @@ function playerAttack(u){
 function hit(t, dmg, kind, dx, dz, kp){
   const src = S.src; S.src = null;
   if (!t.alive) return;
+  if (t.s.arrowproof && kind === 'ok') dmg *= t.s.arrowproof;   // efsanevi dev derisi: ok islemez, kilic ister
   if (t.s.armor && kind === 'kilic') dmg *= t.s.armor;
   else if (t.s.armor && kind === 'ok') dmg *= (1 + t.s.armor)/2;
   t.hp -= dmg; call('hit', t, kind, src);
@@ -240,7 +241,7 @@ function step(dt){
       else u.face = lerpA(u.face, c.face, Math.min(1, dt*3));
       continue;
     }
-    if (s.support || (s.cmd && !u.cmdFight)){
+    if (s.support || (s.cmd && !u.cmdFight && !s.trample)){
       if (u.rt <= 0){
         let cx = 0, cz = 0, n = 0;
         for (const o of L) if (active(o) && o.team === u.team && o !== u){ cx += o.x; cz += o.z; n++; }
@@ -337,6 +338,8 @@ function t(k, v){ let s = (STRINGS[lang] || {})[k]; if (s == null) s = STRINGS.t
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fname = f => t('faction.' + f);
 const uname = (type, f) => (STRINGS[lang] || {})['unit.' + type + '.' + f] || t('unit.' + type + '.name');
+// komutan adi; dev bey (Tepegoz, Grendel, Surtr) kendi adini tasir
+const cname = u => u.type === 'devbey' ? uname('devbey', S.fac[u.team]) : t('battle.' + cur.id + '.cmd' + u.team);
 const yearTxt = y => y == null ? t('ui.sandbox') : y === 'myth' ? t('ui.myth') : y < 0 ? t('ui.bc', {y:-y}) : t('ui.ad', {y});
 function applyLang(){
   if (typeof camMode !== 'undefined') $('bCam').textContent = t(camMode === 'cmd' ? 'ui.camCmd' : camMode === 'cine' ? 'ui.camCine' : camMode === 'follow' ? 'ui.camFollow' : 'ui.camFree');
@@ -427,6 +430,24 @@ function flagCanvas(id){
     case 'joseon': bg('#1f4f9a'); x.fillStyle = gold; x.fillRect(0,0,W,8); x.fillRect(0,H-8,W,8); x.fillStyle = '#c8321f'; x.beginPath(); x.arc(80,50,24,Math.PI,0); x.fill();
       x.fillStyle = '#f2ecd8'; x.beginPath(); x.arc(80,50,24,0,Math.PI); x.fill(); break;
     case 'japon': bg('#f1eee6'); x.fillStyle = '#b3241f'; x.beginPath(); x.arc(80,50,26,0,7); x.fill(); break;
+    case 'sparta': bg('#a8261c'); x.fillStyle = gold; x.beginPath(); x.moveTo(52,22); x.lineTo(80,78); x.lineTo(108,22); x.lineTo(94,22); x.lineTo(80,52); x.lineTo(66,22); x.closePath(); x.fill(); break;   // lambda
+    case 'argos': bg('#2f5f9e'); x.strokeStyle = gold; x.lineWidth = 6; x.beginPath(); x.arc(80,50,28,0,7); x.stroke(); x.fillStyle = gold; x.beginPath(); x.moveTo(80,26); x.lineTo(98,64); x.lineTo(62,64); x.closePath(); x.fill(); break;
+    case 'thebai': bg('#6a2f7a'); x.fillStyle = gold; for (let i = 0; i < 7; i++){ x.fillRect(32 + i*16, 30 + (i % 2)*8, 8, 40); } x.fillRect(28,72,104,6); break;   // yedi kapi
+    case 'asir': bg('#31507a'); x.fillStyle = gold; x.fillRect(50,26,60,22); x.fillRect(72,48,16,40); x.fillStyle = '#31507a'; x.fillRect(56,32,48,10); x.fillStyle = gold; x.fillRect(0,0,W,6); x.fillRect(0,H-6,W,6); break;   // Mjolnir
+    case 'vanir': bg('#3f7a3a'); x.fillStyle = '#c9a23a'; x.beginPath(); x.ellipse(80,52,14,28,0,0,7); x.fill(); x.strokeStyle = '#c9a23a'; x.lineWidth = 4;
+      for (let i = 0; i < 4; i++){ x.beginPath(); x.moveTo(80,40 + i*9); x.lineTo(56,28 + i*10); x.moveTo(80,40 + i*9); x.lineTo(104,28 + i*10); x.stroke(); } break;   // basak
+    case 'geat': bg('#3a5a7a'); x.fillStyle = '#d8d8d0'; x.beginPath(); x.moveTo(30,70); x.lineTo(52,40); x.lineTo(80,34); x.lineTo(112,30); x.lineTo(132,40); x.lineTo(116,48); x.lineTo(118,64); x.lineTo(96,56); x.lineTo(70,66); x.closePath(); x.fill(); break;   // yaban domuzu
+    case 'grendel': bg('#2a2a22'); x.fillStyle = '#6a7a3a'; [[56,30],[80,24],[104,30]].forEach(([a,c]) => { x.beginPath(); x.moveTo(a - 6, c); x.lineTo(a, c + 50); x.lineTo(a + 6, c); x.fill(); }); break;   // pence izi
+    case 'jotun': bg('#2a3238'); x.fillStyle = '#d06a2a'; x.beginPath(); x.moveTo(80,10); x.lineTo(100,50); x.lineTo(88,46); x.lineTo(96,90); x.lineTo(64,46); x.lineTo(76,50); x.closePath(); x.fill(); x.fillStyle = '#9ab0bc'; x.fillRect(0,H-10,W,10); break;   // ates ve buz
+    case 'oguz': bg('#2f6fb0'); x.fillStyle = '#e9e6df'; x.beginPath(); x.arc(80,50,16,0,7); x.fill(); x.strokeStyle = '#e9e6df'; x.lineWidth = 5;
+      for (let i = 0; i < 8; i++){ const a = i*Math.PI/4; x.beginPath(); x.moveTo(80 + Math.cos(a)*22, 50 + Math.sin(a)*22); x.lineTo(80 + Math.cos(a)*32, 50 + Math.sin(a)*32); x.stroke(); } break;   // gok ve gunes
+    case 'urum': bg('#7a2a6a'); cross(gold, 14); break;
+    case 'oguzbey': bg('#2a8a8a'); x.fillStyle = gold; x.beginPath(); x.moveTo(40,74); x.quadraticCurveTo(80,6,120,74); x.lineTo(110,74); x.quadraticCurveTo(80,26,50,74); x.fill(); x.fillRect(77,30,6,50); break;   // yay ve ok
+    case 'tepegoz': bg('#4a4038'); x.fillStyle = '#e8e0c8'; x.beginPath(); x.ellipse(80,50,30,18,0,0,7); x.fill(); x.fillStyle = '#8a1f14'; x.beginPath(); x.arc(80,50,11,0,7); x.fill(); x.fillStyle = '#111'; x.beginPath(); x.arc(80,50,5,0,7); x.fill(); break;   // tek goz
+    case 'kirgiz': bg('#c8321f'); x.fillStyle = '#e3b23c'; x.beginPath(); x.arc(80,50,24,0,7); x.fill(); x.strokeStyle = '#c8321f'; x.lineWidth = 3;
+      for (let i = -1; i <= 1; i++){ x.beginPath(); x.moveTo(64,50 + i*8); x.lineTo(96,50 + i*8); x.moveTo(80 + i*8,34); x.lineTo(80 + i*8,66); x.stroke(); } break;   // gunes ve tunduk
+    case 'kitay': bg('#d4a21c'); x.fillStyle = '#8a1f14'; x.beginPath(); x.arc(80,50,22,0,7); x.fill(); x.fillStyle = '#d4a21c'; x.fillRect(70,30,20,40); x.fillStyle = '#8a1f14'; x.fillRect(0,0,W,8); x.fillRect(0,H-8,W,8); break;
+    case 'sirp': x.fillStyle = '#b3241f'; x.fillRect(0,0,W,50); x.fillStyle = '#f2ecd8'; x.fillRect(0,50,W,50); eagle('#d9b21c', true); break;
     case 'kirmizi': bg('#c23a2b'); x.fillStyle = '#f2ecd8'; x.beginPath(); x.arc(80,50,20,0,7); x.fill(); break;
     default: bg('#2f62b8'); x.fillStyle = '#f2ecd8'; x.beginPath(); x.arc(80,50,20,0,7); x.fill();
   }
@@ -775,8 +796,9 @@ function stdPole(par, std, x, y, z){
   part(GE.cyl, WOOD, .035, 3.0, .035, x, y + 1.5, z, par);
   if (std === 'tug'){ part(GE.sph, GOLDM, .1, .1, .1, x, y + 3.05, z, par); part(GE.cone, GOLDM, .05, .25, .05, x, y + 3.25, z, par);
     part(GE.cyl, 0xb8261e, .07, .08, .07, x, y + 2.92, z, par); const tl = part(GE.tcone, 0xf3efe4, .22, .8, .22, x, y + 2.45, z, par); tl.rotation.x = Math.PI; }
-  else { part(GE.ico, GOLDM, .13, .15, .19, x, y + 3.15, z, par);
-    [-1,1].forEach(sd => { const w = part(GE.box, GOLDM, .3, .05, .13, x + sd*.17, y + 3.24, z, par); w.rotation.z = sd*.5; });
+  else { const bc = std === 'raven' ? 0x1a1a1e : GOLDM;   // Odin'in kuzgunu kara, kartallar altin
+    part(GE.ico, bc, .13, .15, .19, x, y + 3.15, z, par);
+    [-1,1].forEach(sd => { const w = part(GE.box, bc, .3, .05, .13, x + sd*.17, y + 3.24, z, par); w.rotation.z = sd*.5; });
     if (std === 'aquila') part(GE.box, 0xb3241f, .45, .32, .03, x, y + 2.65, z, par); }
 }
 
@@ -904,15 +926,21 @@ function hat(h, t, look, tc2, metal, fac){
   }
 }
 // milletlere gore ten ve sac rengi
+// efsanevi devlerin teni: Grendel bataklik grisi, buz devleri soguk mavi; BEY: dev bey modeli kuruluyor
+const GSK = {grendel:0x6f7d5c, jotun:0x9fb4c2, tepegoz:0xb89a7a};
+let BEY = false;
 const SKINS = {north:0xe9c2a2, med:0xdaa880, turk:0xcf9d72, nile:0xb27e52, india:0xa8744c, east:0xe2b88c, steppe:0xc99868};
 const SKG = {viking:'north',sakson:'north',norman:'north',ingiliz:'north',fransiz:'north',tudor:'north',york:'north',hacli:'north',kutsal:'north',koalisyon:'north',britanya:'north',fransa:'north',parlamento:'north',kraliyetci:'north',macar:'north',
-  yunan:'med',akha:'med',truva:'med',lapit:'med',roma:'med',makedon:'med',kartaca:'med',bizans:'med',ittifak:'med',ispanya:'med',olimpos:'med',kentaur:'med',devler:'med',
+  yunan:'med',akha:'med',truva:'med',lapit:'med',roma:'med',makedon:'med',kartaca:'med',bizans:'med',ittifak:'med',ispanya:'med',olimpos:'med',kentaur:'med',devler:'med',sparta:'med',argos:'med',thebai:'med',asir:'north',vanir:'north',geat:'north',grendel:'north',jotun:'north',urum:'med',sirp:'med',
+  oguz:'steppe',oguzbey:'steppe',kirgiz:'steppe',tepegoz:'steppe',kitay:'east',
   selcuklu:'turk',osmanli:'turk',timur:'turk',safevi:'turk',pers:'turk',eyyubi:'turk',memluk:'turk',babur:'turk',abbasi:'turk',
   misir:'nile',hitit:'turk',hint:'india',lodi:'india',tang:'east',wu:'east',wei:'east',joseon:'east',japon:'east',tokugawa:'east',ishida:'east',mogol:'steppe'};
 let SK = SKIN;
 function human(par, base, t, team, mounted, look, bearer){
   const fac0 = S.fac[team], grp = SKG[fac0] || 'turk', skv = [0, .04, -.05][RIGHV % 3];
   SK = _c.setHex(SKINS[grp]).multiplyScalar(1 + skv).getHex();
+  const surtr = BEY && fac0 === 'jotun';   // ates devi: kor kirmizisi ten, alevli kilic
+  if (t === 'dev') SK = surtr ? 0x7a2e18 : GSK[fac0] || 0xb89a7a;
   const HAIR = grp === 'north' ? [0x6a4a2a, 0xb08850, 0x8a4a22, 0x3a2a1c][RIGHV % 4] : grp === 'east' || grp === 'india' || grp === 'nile' ? 0x15110e : 0x2a1e16;
   const [tc, tc2] = TC[team], metal = t === 'kahraman' || t === 'komutan' ? GOLDM : METALS[team];
   // gercek oran: bacak boyun yaklasik yarisi; ust beden bacak uzadigi kadar yukarida
@@ -951,12 +979,13 @@ function human(par, base, t, team, mounted, look, bearer){
   const hG = new THREE.Group(); hG.position.set(0, 1.03, .012); hG.scale.setScalar(.74); h.add(hG);
   const hd = new THREE.Group(); hd.position.set(0, -1.03 + .06/.74, 0); hG.add(hd); { const h = hd;
   const SKD = _c.setHex(SK).multiplyScalar(.8).getHex(), SKS = _c.setHex(SK).multiplyScalar(.6).getHex();
-  part(GE.head, t === 'dev' ? 0xb89a7a : SK, .125, .15, .135, 0, 1.11, .005, h);
+  part(GE.head, SK, .125, .15, .135, 0, 1.11, .005, h);
   part(GE.sph, SK, .072, .05, .07, 0, 1.0, .062, h);                                                    // cene ve cene kemigi
   [-.045, .045].forEach(x => part(GE.jt, SK, .03, .022, .02, x, 1.065, .112, h));                     // elmacik kemikleri
   const ns = part(GE.cone4, SKD, .024, .06, .03, 0, 1.085, .142, h); ns.rotation.x = -.25;              // burun (kemerli kama)
   part(GE.jt, SK, .02, .014, .016, 0, 1.06, .145, h);                                                  // burun ucu
-  [-.047, .047].forEach(x => { part(GE.jt, SKS, .026, .016, .012, x, 1.118, .118, h);                 // goz cukuru (golge)
+  if (fac0 === 'tepegoz' && t === 'dev'){ part(GE.jt, SKS, .062, .046, .016, 0, 1.125, .116, h); part(GE.jt, 0xf0ead8, .048, .036, .014, 0, 1.125, .126, h); part(GE.jt, 0x8a1f14, .022, .022, .01, 0, 1.125, .136, h); part(GE.jt, 0x0a0806, .01, .01, .006, 0, 1.125, .142, h); }   // alnin ortasinda tek iri goz
+  else [-.047, .047].forEach(x => { part(GE.jt, SKS, .026, .016, .012, x, 1.118, .118, h);            // goz cukuru (golge)
     part(GE.jt, 0x1c1612, .011, .011, .008, x, 1.118, .126, h); });                                    // goz bebegi
   part(GE.box, HAIR, .11, .014, .022, 0, 1.15, .125, h);                                               // kas cizgisi
   part(GE.box, _c.setHex(SK).multiplyScalar(.62).lerp(_c2.setHex(0x8a3a30), .35).getHex(), .045, .01, .012, 0, 1.025, .128, h);   // dudak
@@ -1010,7 +1039,8 @@ function human(par, base, t, team, mounted, look, bearer){
   const arm = new THREE.Group(); arm.position.set(.27, .95, 0); h.add(arm);
   armParts(arm, armUp, knight ? metal : SK, knight, metal, armLo);
   let an = 'swing', rest = -.6;
-  if (t === 'dev'){ part(GE.cyl, 0x5a3e22, .07, 1.0, .07, 0, -.75, 0, arm); part(GE.sph, 0x4a3218, .16, .2, .16, 0, -1.25, 0, arm); }
+  if (t === 'dev' && surtr){ part(GE.box, 0x3a2a1a, .05, .16, .05, 0, -.66, 0, arm); part(GE.box, 0xffa040, .07, 1.1, .03, 0, -1.3, 0, arm); part(GE.box, 0xffe08a, .02, 1.0, .035, 0, -1.28, 0, arm); }   // Surtr'un alevli kilici
+  else if (t === 'dev'){ part(GE.cyl, 0x5a3e22, .07, 1.0, .07, 0, -.75, 0, arm); part(GE.sph, 0x4a3218, .16, .2, .16, 0, -1.25, 0, arm); }
   else if (t === 'piyade' || t === 'atli' || t === 'kahraman' || t === 'komutan'){ part(GE.box, metal, .055, .68, .025, 0, -.86, 0, arm); part(GE.cone4, metal, .04, .12, .018, 0, -1.26, 0, arm).rotation.z = Math.PI; part(GE.box, 0xd0d4d8, .012, .6, .027, 0, -.84, 0, arm);   // kilic agzi ve oluk
     part(GE.box, GOLDM, .2, .035, .05, 0, -.5, 0, arm); part(GE.box, 0x3a2414, .035, .1, .035, 0, -.44, 0, arm); part(GE.jt, GOLDM, .03, .03, .03, 0, -.38, 0, arm); }
   else if (t === 'mizrak' || t === 'araba' || knight || t === 'fil'){
@@ -1205,6 +1235,8 @@ function rig(type, team, flagged, hv){
     if (flagged === 2) stdPole(hm.h, std, 0, .15, .33);
   } else if (t === 'komutan' && fac === 'devler'){
     hm = human(b, 0, 'dev', team, false, look); scale = 2.9; shadow = 1.2;
+  } else if (t === 'devbey'){
+    BEY = true; hm = human(b, 0, 'dev', team, false, look); BEY = false; scale = s.scale; shadow = 1.3;
   } else if (s.mount){
     const cap = t === 'sovalye' || t === 'komutan' ? TC[team][0] : null;
     hl = horse(b, t === 'komutan' ? 0xf0ece2 : hcol, cap);
@@ -1262,18 +1294,18 @@ function attach(u){
   if (T.units.length >= T.cap) grow(T);
   u.T = T; u.ti = T.units.length; T.units.push(u);
   Object.assign(u, {ph:Math.random()*6, pop:0, walk:0, whr:0, hidden:false});
-  if (u.type === 'komutan') addLabel(u);
+  if (u.type === 'komutan' || u.type === 'devbey') addLabel(u);
 }
 function detach(u){
   const T = u.T; if (!T) return;
   const last = T.units.pop(); if (last !== u){ T.units[u.ti] = last; last.ti = u.ti; }
   u.T = null; if (u.label){ layer.remove(u.label); u.label.material.map.dispose(); u.label.material.dispose(); u.label = null; }
 }
-function clearTemplates(){ for (const u of S.units) if (u.label){ u.label.material.map.dispose(); u.label.material.dispose(); u.label = null; } for (const T of TPL.values()) for (const p of T.parts){ layer.remove(p.mesh); if (p.kind !== 'flag') p.mesh.geometry.dispose(); } TPL.clear(); }
+function clearTemplates(){ for (const u of S.units){ u.T = null; if (u.label){ u.label.material.map.dispose(); u.label.material.dispose(); u.label = null; } } for (const T of TPL.values()) for (const p of T.parts){ layer.remove(p.mesh); if (p.kind !== 'flag') p.mesh.geometry.dispose(); } TPL.clear(); }
 // komutan ismi: tek sprite
 function addLabel(u){
   const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
-  const name = t('battle.' + cur.id + '.cmd' + u.team);
+  const name = cname(u);
   let fs = 30; x.textAlign = 'center'; x.textBaseline = 'middle';
   do { x.font = '700 ' + fs + 'px Inter, system-ui, sans-serif'; } while (x.measureText(name).width > 226 && --fs > 14);
   const w = Math.min(252, x.measureText(name).width + 26);
@@ -1404,9 +1436,9 @@ function buildDecor(b){
   for (const mk of marks) switch (mk){
     case 'pelion': for (let i = 0; i < 70; i++){ const x = -120 + rr(-60,60), z = -160 + rr(-50,50); if (land(x, z)) tree(x, z, rr(1.2, 2), i); } break;
     case 'feast': for (let i = 0; i < 3; i++) put(g => { part(GE.box, 0x7a5230, 6, .1, 1.2, 0, .9, 0, g); [-2.6, 2.6].forEach(x => part(GE.box, 0x5a3e22, .15, .9, 1, x, .45, 0, g)); for (let k = 0; k < 5; k++) part(GE.cyl, 0xb06a3a, .15, .35, .15, -2 + k, 1.12, rr(-.3,.3), g); }, 68, -6 + i*6, 1, Math.PI/2); break;
-    case 'troy': put(g => { const R = 18; for (let i = 0; i < 16; i++){ const a = i/16*Math.PI*2; part(GE.box, 0xc2b088, 7.4, 6, 2, Math.cos(a)*R, 3, Math.sin(a)*R, g).rotation.y = -a + Math.PI/2; if (i % 4 === 0) part(GE.cyl, 0xb3a07a, 2, 9, 2, Math.cos(a)*R, 4.5, Math.sin(a)*R, g); }
+    case 'troy': case 'thebes': put(g => { const R = 18; for (let i = 0; i < 16; i++){ const a = i/16*Math.PI*2; part(GE.box, 0xc2b088, 7.4, 6, 2, Math.cos(a)*R, 3, Math.sin(a)*R, g).rotation.y = -a + Math.PI/2; if (i % 4 === 0) part(GE.cyl, 0xb3a07a, 2, 9, 2, Math.cos(a)*R, 4.5, Math.sin(a)*R, g); }
         for (let i = 0; i < 10; i++){ const hx = rr(-11, 11), hz = rr(-11, 11), hw = rr(2.4, 3.6), hy = rr(2.2, 3.4); part(GE.box, 0xd8cdb6, hw, hy, hw*.8, hx, hy/2, hz, g); part(GE.box, 0xc9b48a, hw + .1, .15, hw*.8 + .1, hx, hy, hz, g); part(GE.box, 0x3a2a1c, .5, .9, .1, hx, .45, hz + hw*.4 + .01, g); } part(GE.box, 0xe0d6c0, 6, 6, 4, 0, 4, -4, g); part(GE.box, 0x9a3b2a, 6.4, .6, 4.4, 0, 7.2, -4, g); }, 0, -78, 1, 0);
-      put(h => { part(GE.box, 0x8a6236, .9, .7, 2.0, 0, 1.6, 0, h); const nk = part(GE.box, 0x8a6236, .45, 1.2, .5, 0, 2.3, .9, h); nk.rotation.x = .4; part(GE.box, 0x8a6236, .4, .45, .9, 0, 2.9, 1.25, h);
+      if (mk === 'troy') put(h => { part(GE.box, 0x8a6236, .9, .7, 2.0, 0, 1.6, 0, h); const nk = part(GE.box, 0x8a6236, .45, 1.2, .5, 0, 2.3, .9, h); nk.rotation.x = .4; part(GE.box, 0x8a6236, .4, .45, .9, 0, 2.9, 1.25, h);
         [[-.3,.7],[.3,.7],[-.3,-.7],[.3,-.7]].forEach(([a,c]) => part(GE.box, 0x7a5430, .2, 1.2, .2, a, .7, c, h)); part(GE.box, 0x5a3e22, 1.2, .1, 2.6, 0, .1, 0, h); }, 34, -50, 4, -.6); break;
     case 'ships': for (let i = 0; i < 12; i++) galley(rr(90, 98), -60 + i*10, Math.PI/2 + rr(-.2,.2), TC[0][0]); break;
     case 'olympus': { const m = part(GE.ico, tint(0x7d7462, .2), 90, 120, 80, -60, 20, -330, tmp); part(GE.ico, tint(0xf6f6f4, .15), 36, 40, 32, -60, 118, -330, tmp); for (let i = 0; i < 6; i++) part(GE.ico, 0xffffff, 26, 6, 18, -60 + rr(-40,40), 95 + rr(-5,10), -300 + rr(-20,20), tmp); break; }
@@ -1417,6 +1449,18 @@ function buildDecor(b){
     case 'bridge': put(g => { part(GE.box, 0x7a5a3a, 3.2, .3, 16, 0, 1.1, 0, g); for (let i = -2; i <= 2; i++) [-1.4, 1.4].forEach(x => part(GE.box, 0x5a3e22, .25, 2.5, .25, x, 0, i*3.6, g)); [-1.5, 1.5].forEach(x => part(GE.box, 0x6b4a2b, .1, .5, 16, x, 1.5, 0, g)); }, 8, -70, 1, 0);
       for (let i = 0; i < 8; i++) house(rr(-70, 70), rr(-95, -80), 1.2); break;
     case 'hedges': for (let i = 0; i < 5; i++){ const z = -48 + i*24; hedge(-130, z, -64, z + rr(-6,6)); hedge(64, z + rr(-6,6), 130, z); } hedge(-64, -58, -64, 58); hedge(64, -58, 64, 58); break;
+    case 'kurgan': put(g => { part(GE.sph, tint(0x7a7a4a, .15), 9, 3.2, 9, 0, 0, 0, g);                       // kurgan tumsegi
+        for (let i = 0; i < 7; i++){ const a = i/7*Math.PI*2, bx = Math.cos(a)*11, bz = Math.sin(a)*11; part(GE.box, 0x8a8478, .6, 1.8, .45, bx, .9, bz, g).rotation.y = -a; part(GE.sph, 0x8a8478, .32, .32, .3, bx, 2, bz, g); }   // balballar
+        part(GE.cyl, 0x4a3420, .09, 7, .09, 0, 6, 0, g); part(GE.cone, 0x2a2018, .5, 1.6, .5, 0, 8.5, 0, g); part(GE.sph, 0xd4b21c, .2, .2, .2, 0, 9.5, 0, g); }, 78, -72, 1, 0);   // tug
+      for (let i = 0; i < 5; i++) put(g => { part(GE.cyl, 0xefe6d2, 1.8, 1.6, 1.8, 0, .8, 0, g); part(GE.sph, 0xd9cdb2, 1.85, .9, 1.85, 0, 1.6, 0, g); part(GE.box, 0x6a3a22, .7, 1.1, .1, 0, .55, 1.8, g); }, 96 + rr(-10, 10), -50 + rr(-12, 12), 1.4, rr(0, 6.28)); break;   // otaglar
+    case 'heorot': put(g => { part(GE.box, 0x6a4a2a, 7, 3.2, 18, 0, 1.6, 0, g); const r1 = part(GE.box, 0x5a3a1e, 5.4, .3, 19, -2.2, 4.2, 0, g); r1.rotation.z = .62; const r2 = part(GE.box, 0x5a3a1e, 5.4, .3, 19, 2.2, 4.2, 0, g); r2.rotation.z = -.62;   // Heorot: uzun bal salonu
+        [-9.6, 9.6].forEach(z => { const h1 = part(GE.box, 0xb08840, .3, 2.2, .3, -.9, 6.6, z, g); h1.rotation.z = -.5; const h2 = part(GE.box, 0xb08840, .3, 2.2, .3, .9, 6.6, z, g); h2.rotation.z = .5; });   // catal boynuzlu cati ucu
+        part(GE.box, 0x2a1a10, 1.6, 2.2, .1, 0, 1.1, 9.02, g); for (let i = -3; i <= 3; i++) part(GE.box, 0x4a3018, .4, 3.4, .4, 3.6, 1.7, i*2.6, g); }, -70, 18, 1.5, .2);
+      FIRES.push({x:-66, z:34, y:H(-66, 34)}); break;
+    case 'yggdrasil': { const x = 30, z = -230, hh = 120; part(GE.tcone, 0x5a4630, 10, hh, 10, x, hh/2 - 4, z, tmp);   // dunya agaci
+      for (let i = 0; i < 9; i++){ const a = i/9*Math.PI*2, r = i % 2 ? 34 : 46; part(GE.ico, tint(snow ? 0xd8dee2 : 0x3a6a3a, .3), rr(30, 42), rr(18, 26), rr(30, 42), x + Math.cos(a)*r, hh - 6 + rr(-8, 8), z + Math.sin(a)*r*.6, tmp); }
+      part(GE.ico, tint(snow ? 0xe8ecef : 0x4a7a40, .3), 50, 30, 50, x, hh + 14, z, tmp);
+      for (let i = 0; i < 5; i++){ const a = i/5*Math.PI*2, k = part(GE.tcone, 0x5a4630, 3, 34, 3, x + Math.cos(a)*10, 6, z + Math.sin(a)*10, tmp); k.rotation.set(Math.sin(a)*.9, 0, -Math.cos(a)*.9); } break; }   // kokler
     case 'forest_back': for (let i = 0; i < Math.round(90*N); i++){ const x = rr(-70, 70), z = rr(-100, -58); tree(x, z, rr(1.1, 1.8), i); } break;
     case 'suphan': { const x = -110, z = -210, h = 85; part(GE.cone, tint(0x6e6458, .2), 75, h, 75, x, h/2 - 5, z, tmp); part(GE.cone, tint(0xf6f6f4, .2), 26, h*.32, 26, x, h - h*.16 - 5, z, tmp); break; }
     case 'malazgirt_kale': castle(95, -70, 20, 16, 5, 0xa89a80, true); break;
@@ -1644,7 +1688,7 @@ function voice(x, z, v){
 }
 const rv = (a, b) => a + Math.random()*(b - a);
 const pick = a => a[Math.random()*a.length | 0];
-const vsize = u => u ? (u.type === 'dev' || (u.type === 'komutan' && S.fac[u.team] === 'devler') ? 1.9 : u.type === 'kentaur' ? 1.15 : 1) : 1;
+const vsize = u => u ? (u.type === 'dev' || u.type === 'devbey' || (u.type === 'komutan' && S.fac[u.team] === 'devler') ? 1.9 : u.type === 'kentaur' ? 1.15 : 1) : 1;
 function canVoice(){ if (vb < 1) return false; vb--; return true; }
 const snd = {
   // kilic: metal tinlamasi (uyumsuz kismi sesler hizla soner) + vurus ani; tahta kalkan: tok vurus
@@ -1838,7 +1882,7 @@ S.fx.die = (u, kp) => {
   if (S.killer && S.killer === ctlU && u.team !== ctlU.team && !u.s.fixed){ kills++; hitMark(true); stopT = Math.max(stopT, .07); fovK = Math.min(6, fovK + 2.5);
     const now = performance.now(); mkN = now - mkT < 2600 ? mkN + 1 : 1; mkT = now;
     if (mkN >= 2) ann(t(mkN >= 4 ? 'ui.mk4' : mkN === 3 ? 'ui.mk3' : 'ui.mk2'), 'mk'); if (mkN >= 3) ach('seri');
-    ach('ilkkan'); if (kills >= 20) ach('kasap'); if (u.type === 'fil') ach('filavci'); if (u.type === 'dev') ach('devavci');
+    ach('ilkkan'); if (kills >= 20) ach('kasap'); if (u.type === 'fil') ach('filavci'); if (u.type === 'dev' || u.type === 'devbey') ach('devavci');
     if (u.s.ship && ++ships >= 3) ach('kaptan'); if (u.s.cmd) ach('komutan'); const kn = $('phpK'); kn.textContent = t('ui.kills', {n:kills}); kn.classList.remove('pop'); void kn.offsetWidth; kn.classList.add('pop');
     if (kills % 5 === 0) toast(t('ui.streak', {n:kills})); }
   S.killer = null;
@@ -1848,7 +1892,7 @@ S.fx.die = (u, kp) => {
   if (u.s.ship){ snd.boom(u.x, u.z); snd.splash(u.x, u.z); }
   else if (u.type !== 'fil'){ if (Math.random() < (u.s.cmd ? 1 : .45)) snd.death(u); if (u.s.mount && Math.random() < .3) snd.neigh(u.x, u.z); }
 };
-S.fx.cmdfall = u => { buzz([60,40,60]); cineT = 1.4; fovK = 7; ann(t('battle.' + cur.id + '.cmd' + u.team), 'cf'); toast(t('ui.cmdFall', {name:t('battle.' + cur.id + '.cmd' + u.team)})); shake = Math.max(shake, .4); };
+S.fx.cmdfall = u => { buzz([60,40,60]); cineT = 1.4; fovK = 7; ann(cname(u), 'cf'); toast(t('ui.cmdFall', {name:cname(u)})); shake = Math.max(shake, .4); };
 S.fx.breach = () => { if (!breached){ breached = true; toast(t('ui.breach')); shake = Math.max(shake, .6); } };
 S.fx.fled = u => { u.hidden = true; if (u.label) u.label.visible = false; };
 S.fx.rout = u => { routN++; emit(DU, u.x, .3, u.z, 3, 0xb8a27e, 2, .6, .6, -.2); };
@@ -1884,7 +1928,7 @@ function upSlam(dt){
   for (const w of waves){ if (w.t <= 0) continue; w.t -= dt; const q = 1 - w.t/.55; w.m.scale.setScalar(.5 + q*w.r); w.m.material.opacity = Math.max(0, .75*(1 - q)); if (w.t <= 0) w.m.visible = false; }
 }
 S.fx.melee = (u, t) => {
-  const ty = u.type, big = ty === 'dev' || (ty === 'komutan' && S.fac[u.team] === 'devler') ? 2 : ty === 'kahraman' ? 1.2 : ty === 'fil' ? .9 : 0;
+  const ty = u.type, big = ty === 'dev' || ty === 'devbey' || (ty === 'komutan' && S.fac[u.team] === 'devler') ? 2 : ty === 'kahraman' ? 1.2 : ty === 'fil' ? .9 : 0;
   if (!big) return;
   const d = Math.hypot(t.x - u.x, t.z - u.z) || 1, k = Math.min(d, u.s.rng + 1);
   slam(u.x + (t.x - u.x)/d*k, u.z + (t.z - u.z)/d*k, big);
@@ -1997,7 +2041,7 @@ function placeCam(rdt){
     bobT += dt*(pu.mv > 0 ? (pu.s.mount ? 9 : 7) : 0); const bw = ctl ? pu.walk || 0 : 0;
     cam.position.copy(CP); cam.position.y += Math.sin(bobT*2)*.05*bw*(pu.s.mount ? 1.6 : 1); cam.lookAt(CL);
     camFeel(); povHud(pu);
-    $('fol').textContent = pu.s.cmd ? t('battle.' + cur.id + '.cmd' + pu.team) : uname(pu.type, S.fac[pu.team]) + ' - ' + fname(S.fac[pu.team]);
+    $('fol').textContent = pu.s.cmd ? cname(pu) : uname(pu.type, S.fac[pu.team]) + ' - ' + fname(S.fac[pu.team]);
     return;
   }
   if (!pu && camMode === 'free'){ const sp = O.r*.9*(rdt || .016); let px = 0, pz = 0; if (KEYS.KeyW || KEYS.ArrowUp) pz -= 1; if (KEYS.KeyS || KEYS.ArrowDown) pz += 1; if (KEYS.KeyA || KEYS.ArrowLeft) px -= 1; if (KEYS.KeyD || KEYS.ArrowRight) px += 1;
@@ -2139,20 +2183,23 @@ function load(b, placed){
   crList.length = 0; craters.count = 0;
   kills = 0; cryCd = 0; S.killer = null; S.src = null; { const kn = document.getElementById('phpK'); if (kn) kn.textContent = ''; }
   cur = b; runN++;
+  // eski savasin birlikleri sahneden tamamen kopar: yonetilen asker yeni sahneye hayalet olarak geri eklenmesin
+  if (ctlU){ ctlU.ctl = false; ctlU = null; } folU = null; clearTemplates();
   setup(b.sides.slice(), b.mods, C('seed') + runN*7919, b.bounds);
   TER = (b.env.terrain || []).slice(); NAVAL = !!b.naval;
-  clearTemplates(); layer.clear(); arrowsReset();
+  layer.clear(); arrowsReset();
   [SP, DU].forEach(P => { P.life.fill(0); P.pos.fill(-999); });
   teamColors(b);
   scene.fog.color.setHex(b.env.sky); scene.fog.near = b.env.fog ? 30 : 90; scene.fog.far = b.env.fog ? 220 : 520; paintSky(b.env.sky); WSKY.value.setHex(b.env.sky).lerp(_c.setHex(0xffffff), .15);
   paintGround(b); buildDecor(b);
   if (b.walls) for (let x = b.walls.from; x <= b.walls.to + .01; x += b.walls.step) spawn('sur', 1, x, b.walls.z);
   for (const [ty,n,c,x,z] of b.enemy) form(1, ty, n, c, x, z);
-  if (!b.free){ const ct = b.cmdType || 'komutan'; const c0 = spawn(ct, 0, 0, b.naval ? 22 : 17), c1 = spawn(ct, 1, 0, b.walls ? -18 : b.naval ? -26 : -21);
-    if (!b.naval) [c0, c1].forEach(c => {
-      const fac = S.fac[c.team], std = (window.DATA.FACTIONS[fac] || {}).std, ty = fac === 'kentaur' || fac === 'devler' ? 'sancaktar' : 'sancakatli', dir = c.team ? -1 : 1;
+  if (!b.free){ const ct = b.cmdType || 'komutan', cts = b.cmdTypes || [ct, ct];
+    const c0 = cts[0] && spawn(cts[0], 0, 0, b.naval ? 22 : 17), c1 = cts[1] && spawn(cts[1], 1, 0, b.walls ? -18 : b.naval ? -26 : -21);
+    if (!b.naval) [c0, c1].filter(Boolean).forEach(c => {
+      const fac = S.fac[c.team], nat = window.DATA.FACTIONS[fac] || {}, std = nat.std, ty = fac === 'kentaur' || fac === 'devler' || nat.giant ? 'sancaktar' : 'sancakatli', dir = c.team ? -1 : 1;
       const add = (side, isStd) => { const u = spawn(ty, c.team, c.x + side, c.z + dir*2.6); u.lead = c; u.side = side*dir; u.std = isStd; u.flag = !isStd; if (u.T){ detach(u); attach(u); } };
-      add(-1.3, false); if (std === 'tug' || std === 'aquila' || std === 'eagle') add(1.3, true);
+      add(-1.3, false); if (std === 'tug' || std === 'aquila' || std === 'eagle' || std === 'raven') add(1.3, true);
     }); }
   fightT = 0; waveI = 0; breached = false; eRsv = false;
   gold = b.gold; stack = []; side = 0; sel = b.units[0];
@@ -2291,7 +2338,7 @@ const starsHtml = n => '<span class="st">' + [0,1,2].map(i => `<i class="${i < n
 
 /* ---------- menu, kilitler, magaza ---------- */
 function unlocked(b){
-  if (b.free) return {ok:true};
+  if (b.free || (SAVE.won[b.id] && !b.premium)) return {ok:true};
   if (b.premium && !ST.packOpen(b.era)) return {ok:false, pack:true, why:t('ui.lockedPack', {name:t('product.pack_' + b.era + '.name')})};
   if (ST.test()) return {ok:true};
   const path = BATTLES.filter(x => x.era === b.era && (!x.premium || ST.packOpen(x.era))), i = path.indexOf(b);

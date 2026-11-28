@@ -1,7 +1,7 @@
 # Tarih Savaslari - otomatik test ve mobil derleme
 #
 # Her push'ta:
-#   1) web: denge benzetimi, yayin paketi, guvenlik denetimi (verify), 34 savas duman testi, kopru testi
+#   1) web: denge benzetimi, yayin paketi, guvenlik denetimi (verify), 45 savas duman testi, kopru testi
 #   2) android: test APK'si (telefona dogrudan kurulur) + yayin AAB/APK (Google Play icin)
 #   3) ios: imzasiz simulator derlemesi (Xcode projesinin derlendigini dogrular)
 # Ciktilar: Actions > ilgili calisma > Artifacts bolumunden indirilir.
@@ -51,7 +51,7 @@ jobs:
         run: npm run build
       - name: Guvenlik denetimi
         run: npm run verify
-      - name: Duman testi (34 savas, CSP, dis istek)
+      - name: Duman testi (45 savas, CSP, dis istek)
         run: node tools/smoke.mjs
       - name: Kopru testi (kayit, geri tusu, magaza)
         run: node tools/native-sim.mjs

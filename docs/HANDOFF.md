@@ -9,11 +9,14 @@ Telefon icin (once dikey ekran) 3D tarihi ve mitolojik savas simulasyonu. Oyuncu
 savasi baslatir; istedigi askeri ya da komutani joystick ile kendisi yonetebilir (POV).
 TR/EN iki dil. Her milletin bayragi, kiyafeti, ten rengi, muzigi ve komutani var.
 
-- 7 cag + serbest mod, toplam 34 savas (`*` = premium, cag paketiyle acilir):
-  - efsane: kentaur truva gigant*
-  - antik: kades gavgamela kanna*
-  - orta: stamford hastings malazgirt hittin* azincourt* bosworth*
-  - osmanli: nigbolu ankara istanbul* caldiran* mohac*
+- 9 cag + serbest mod, toplam 45 savas (`*` = premium, cag paketiyle acilir).
+  Mitolojik caglar kulture gore ayrilir (Yunan, Turk, Kuzey); sonra tarih caglari:
+  - efsane (Yunan Efsaneleri): kentaur truva thebai gigant*
+  - turk (Turk Destanlari): oguz tepegoz manas*
+  - kuzey (Kuzey Efsaneleri): vanir beowulf ragnarok*
+  - antik: kades termopylai gavgamela kanna* zama*
+  - orta: stamford hastings malazgirt miryokefalon hittin* azincourt* bosworth*
+  - osmanli: kosova nigbolu ankara istanbul* caldiran* mohac*
   - tufek: naseby viyana austerlitz waterloo*
   - asya: talas hydaspes aynicalut kizilkaya* panipat* sekigahara* myeongnyang*
   - deniz: salamis preveze inebahti* armada* trafalgar*
@@ -110,6 +113,12 @@ Test modu: `web/config.js` icinde `testUnlockAll: 1` butun premium savaslari aca
 - **Oynanis**: POV kamerasi (gemide dumen basindan bakis), can/moral gostergesi, darbe sarsintisi,
   vurus aninda kisa donma, cift/uclu oldurme anonsu, savas narasi (F), yedek kuvvet ve ganimet altini,
   dusman yedekleri, rutbe, 14 nisan, gunun savasi, yere vurus izleri (devler, kahramanlar, filler).
+- **Efsanevi devler (Kasim 2026)**: `devbey` birligi (Tepegoz, Grendel, Surtr) dusmanin komutani sayilir
+  (`cmd`, olunce moral duser) ama geride beklemez, saldirir. Savas verisinde `cmdTypes:['komutan', null]`
+  dusman komutanini kaldirir. Millet guclendirmesi `arrowproof` (Tepegoz: ok islemez) SIM'de `hit()` icinde.
+  Dev teni `GSK`, Surtr kor kirmizisi ve alevli kilic (`BEY`), Tepegoz alninda tek goz. Simge yapilar:
+  `kurgan` (balbal + tug + otag), `heorot` (bal salonu), `yggdrasil` (dunya agaci), `thebes` (sur, tahta at yok).
+  Kazanilmis (premium olmayan) savas hep acik kalir: araya yeni savas eklenince ilerleme kaybolmaz.
 - Test ve hata ayiklama icin `window.__ts` disari acik (load, form, fight, step, setCam, S, BATTLES ...).
 
 ## 5. Kurallar
@@ -130,7 +139,7 @@ Gerekli: Node 20+ (Playwright devDependency olarak gelir; ilk kez `npx playwrigh
 
     node tools/balance.js [savas]  # basliksiz denge benzetimi (12 deneme), ordular tools/armies.json
     node tools/smoke.mjs [--shots KLASOR] [--only id1,id2]
-                                   # dist/ uzerinde 34 savas + CSP ihlali + dis istek + arayuz kontrolu
+                                   # dist/ uzerinde 45 savas + CSP ihlali + dis istek + arayuz kontrolu
     node tools/native-sim.mjs      # sahte Android tarafiyla kopru testi (kayit, geri tusu, magaza)
     npm run shots / shots:en       # magaza ekran goruntuleri (Play, iPhone 6.9", iPad 13") -> store-shots/
     npm run verify                 # yayin guvenlik denetimi (46 kontrol)
@@ -142,12 +151,12 @@ Gerekli: Node 20+ (Playwright devDependency olarak gelir; ilk kez `npx playwrigh
 - iPhone'daki Claude uygulamasinda gorulen "An iOS update may fix this" mesaji uygulamanin kendi
   sinirlarindandi; yerel iOS uygulamasinda bellek siniri daha genis. Hafif iPhone modu korunuyor.
 - Modeller kodla uretilen primitiflerden; ileride glTF modellere gecis dusunulebilir.
-- `design/Tarih_Savaslari_Satin_Alma_Plani.pdf` 27 savasa gore yazildi; Asya paketi ve 34 savas icin guncellenmeli.
+- `design/Tarih_Savaslari_Satin_Alma_Plani.pdf` 27 savasa gore yazildi; Asya, Turk, Kuzey paketleri ve 45 savas icin guncellenmeli.
 
 ## 8. Siradaki adimlar
 
 1. CI'dan "tarih-savaslari-TEST-apk" indirip Android telefonda dene (rehber PDF bolum 3).
 2. Yukleme anahtarini (upload keystore) olustur, GitHub Secrets'a ekle (rehber bolum 5).
-3. Google Play Console: uygulama, urunler (pack_efsane ... cos_gold, ayni kimliklerle), kapali test.
+3. Google Play Console: uygulama, urunler (pack_efsane, pack_turk, pack_kuzey ... cos_gold; `web/store.js` PRODUCTS ile ayni kimlikler), kapali test.
 4. RevenueCat projesi: Play ve App Store uygulamalari, genel SDK anahtarlari -> GitHub Variables.
 5. iOS: Apple Developer hesabi, Xcode ile imzalama, TestFlight.
