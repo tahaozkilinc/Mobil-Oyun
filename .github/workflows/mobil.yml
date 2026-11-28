@@ -1,0 +1,152 @@
+# Tarih Savaslari - otomatik test ve mobil derleme
+#
+# Her push'ta:
+#   1) web: denge benzetimi, yayin paketi, guvenlik denetimi (verify), 34 savas duman testi, kopru testi
+#   2) android: test APK'si (telefona dogrudan kurulur) + yayin AAB/APK (Google Play icin)
+#   3) ios: imzasiz simulator derlemesi (Xcode projesinin derlendigini dogrular)
+# Ciktilar: Actions > ilgili calisma > Artifacts bolumunden indirilir.
+#
+# Gizli bilgiler YALNIZCA GitHub Secrets'ta durur (Settings > Secrets and variables > Actions):
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+# Gizli olmayan RevenueCat genel SDK anahtarlari Variables bolumunde: TS_RC_ANDROID_KEY, TS_RC_IOS_KEY
+# Anahtar yoksa yayin paketi imzasiz uretilir ve uygulama ici odeme kapali kalir (paketler Seref ile acilir).
+
+name: Mobil derleme
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobil-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Web testleri ve guvenlik denetimi
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Bagimliliklar (kilit dosyasina gore, betik calistirmadan)
+        run: npm ci --ignore-scripts
+      - name: Bagimlilik guvenlik taramasi
+        run: npm audit --omit=dev --audit-level=high
+      - name: Chromium (testler icin)
+        run: npx playwright install --with-deps chromium
+      - name: Denge benzetimi
+        run: node tools/balance.js
+      - name: Yayin paketi
+        run: npm run build
+      - name: Guvenlik denetimi
+        run: npm run verify
+      - name: Duman testi (34 savas, CSP, dis istek)
+        run: node tools/smoke.mjs
+      - name: Kopru testi (kayit, geri tusu, magaza)
+        run: node tools/native-sim.mjs
+
+  android:
+    name: Android
+    needs: web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Gradle sarmalayici dogrulamasi
+        uses: gradle/actions/wrapper-validation@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci --ignore-scripts
+
+      - name: Test surumu (APK, butun savaslar acik)
+        run: |
+          npm run build:debug
+          npx cap sync android
+          cd android && ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Yayin surumu (AAB + APK)
+        env:
+          TS_RC_ANDROID_KEY: ${{ vars.TS_RC_ANDROID_KEY }}
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          TS_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          TS_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          TS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            export TS_KEYSTORE_FILE="$RUNNER_TEMP/upload.jks"
+            echo "Imzali yayin paketi uretiliyor"
+          else
+            echo "::warning::Imza anahtari yok: yayin paketi imzasiz (Google Play'e yuklenemez). Rehberdeki adimlara bakin."
+          fi
+          npm run build
+          npm run verify
+          npx cap sync android
+          (cd android && ./gradlew --no-daemon --stacktrace bundleRelease assembleRelease)
+          rm -f "$RUNNER_TEMP/upload.jks"
+
+      - name: Test APK'sini yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: tarih-savaslari-TEST-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          retention-days: 14
+          if-no-files-found: error
+      - name: Yayin paketlerini yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: tarih-savaslari-YAYIN-aab-apk
+          path: |
+            android/app/build/outputs/bundle/release/*.aab
+            android/app/build/outputs/apk/release/*.apk
+            android/app/build/outputs/mapping/release/mapping.txt
+          retention-days: 30
+          if-no-files-found: error
+
+  ios:
+    name: iOS (imzasiz simulator derlemesi)
+    needs: web
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Yayin paketi ve iOS projesine kopyalama
+        env:
+          TS_RC_IOS_KEY: ${{ vars.TS_RC_IOS_KEY }}
+        run: |
+          npm run build
+          npm run verify
+          npx cap sync ios
+      - name: Xcode derlemesi
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build

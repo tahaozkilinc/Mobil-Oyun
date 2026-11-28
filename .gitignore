@@ -1,0 +1,36 @@
+# Bagimliliklar ve uretilen web paketi
+node_modules/
+dist/
+
+# Isletim sistemi / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# GIZLI: imzalama anahtarlari ve sifreler ASLA repoya girmez
+*.jks
+*.keystore
+*.p12
+*.p8
+*.mobileprovision
+keystore.properties
+android/keystore.properties
+.env
+.env.*
+
+# Android uretilenleri (android/.gitignore ayrica gecerli)
+android/app/release/
+*.apk
+*.aab
+
+# iOS uretilenleri (ios/.gitignore ayrica gecerli)
+ios/App/build/
+ios/DerivedData/
+*.ipa
+*.dSYM.zip
+
+# Test ciktilari
+test-results/
+playwright-report/

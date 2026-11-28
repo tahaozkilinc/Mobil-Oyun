@@ -1,0 +1,127 @@
+# Tarih Savaslari - Claude Code devir notu
+
+Bu dosya, oyunun claude.ai sohbetinde yapilan gelistirmesini Claude Code'a devretmek icin yazildi.
+Claude Code: once bu dosyayi, sonra `brief.md` ve `design/live-ops/ethics-policy.md` dosyalarini oku.
+
+## 1. Oyun nedir
+
+Telefon icin (once dikey ekran) 3D tarihi ve mitolojik savas simulasyonu. Oyuncu ordusunu dizer,
+savasi baslatir; istedigi askeri ya da komutani joystick ile kendisi yonetebilir (POV).
+TR/EN iki dil. Her milletin bayragi, kiyafeti, ten rengi, muzigi ve komutani var.
+
+- 7 cag + serbest mod, toplam 34 savas (`*` = premium, cag paketiyle acilir):
+  - efsane: kentaur truva gigant*
+  - antik: kades gavgamela kanna*
+  - orta: stamford hastings malazgirt hittin* azincourt* bosworth*
+  - osmanli: nigbolu ankara istanbul* caldiran* mohac*
+  - tufek: naseby viyana austerlitz waterloo*
+  - asya: talas hydaspes aynicalut kizilkaya* panipat* sekigahara* myeongnyang*
+  - deniz: salamis preveze inebahti* armada* trafalgar*
+  - serbest (sandbox)
+- Her cagin ilk savaslari ucretsiz; buyuk ve son savaslar cag paketinde. Paketler parayla
+  ya da oynayarak kazanilan Seref puaniyla acilir. Kozmetikler guc vermez.
+  Ganimet kutusu yok, enerji zamanlayicisi yok, FOMO yok (bkz. ethics-policy.md).
+
+## 2. Calistirma
+
+Oyun kaynagi `web/` klasorunde. Derleme `dist/` klasorunu uretir (Capacitor bunu telefona koyar).
+
+    npm ci                      # bagimliliklar (package-lock.json'a gore)
+    npm run dev                 # gelistirme paketi + http://127.0.0.1:8000
+    npm test                    # denge + yayin paketi + guvenlik denetimi + duman + kopru testleri
+
+Three.js r128 `web/vendor/three.min.js` icinde yerel; yazi tipleri `web/fonts/` icinde yerel. Internet gerekmez.
+Test modu: `web/config.js` icinde `testUnlockAll: 1` butun premium savaslari acar. `npm run build`
+(yayin paketi) bu degeri otomatik 0 yapar ve `npm run verify` 0 oldugunu denetler.
+
+## 3. Dosyalar
+
+| Yer | Icerik |
+|---|---|
+| web/index.html | Butun arayuz ve CSS. Content-Security-Policy burada: satir ici script YASAK |
+| web/boot.js | Acilis yukleyicisi: kopruyu bekler, sonra store.js ve game.js'i yukler |
+| web/config.js | Ayar degerleri `{value,min,max,step}` |
+| web/data.js | `window.DATA = {UNITS, FACTIONS, ERAS, BATTLES}`. Metin yok, sadece veri |
+| web/strings.js | `window.STRINGS = {tr, en}`. Iki dil anahtar sayisi esit tutulmali (gizlilik metni dahil) |
+| web/store.js | Kayit (localStorage + mobilde Preferences kopyasi), Seref, urunler, satin alma katmani |
+| web/game.js | Oyunun tamami (asagida). Mobil kancalar: `window.TSGame = {back, pause, resume, refresh}` |
+| web/fonts/ | Cinzel ve Inter (SIL OFL), Turkce harfler dahil |
+| bridge/native.js | Capacitor koprusu: kalici kayit, titresim, geri tusu, arka plan, RevenueCat magaza |
+| scripts/ | build-web.mjs, verify-release.mjs, serve.mjs, make-icons.mjs, bump-version.mjs |
+| tools/ | balance.js, smoke.mjs, native-sim.mjs, armies.json |
+| android/, ios/ | Capacitor 8 yerel projeleri (guvenlik ayarlari elle sertlestirildi, bkz. rehber PDF) |
+| assets/ | Simge ve acilis ekrani kaynaklari (kodla cizilir: npm run assets) |
+| .github/workflows/mobil.yml | Her push'ta test + Android APK/AAB + iOS derlemesi |
+| docs/Tarih_Savaslari_Mobil_Yayin_Rehberi.pdf | Kurulum, guvenlik, magaza yayini rehberi |
+
+## 4. game.js mimarisi
+
+- **SIM bolumu** (`/*SIM*/` ... `/*END*/`, dosyanin basi): saf 2D simulasyon, DOM ve three.js'e bagli degil.
+  `setup, spawn, step, hit, die, attack, playerAttack`, moral/bozgun, arkadan saldiri, kalkan,
+  kazik ve tabur arabasi, surlar, gemiler (batma, carpma, ates gemisi), takviye dalgalari,
+  emirler (bekle/hucum/bana gel), oyuncu kontrolu (`u.ctl`, `S.input`), sancaktarlar (`s.bearer`,
+  komutani bagimsiz izler). Gorsel efektler `call('hit'|'die'|...)` ile `S.fx` uzerinden tetiklenir.
+  `tools/balance.js` bu bolumu dogrudan Node'da calistirir; bu yuzden SIM icine DOM kodu koyma.
+- **Arazi**: `H(x,z)` yukseklik fonksiyonu; savas `env.terrain` ozelliklerinden olusur
+  (hill, island, ridge, riverX, riverZ, sea, seaX). Su duzlemi y=-0.35.
+- **Modeller**: `rig()` her birlik turunu primitiflerden kurar. `human()` (donem kiyafeti `dress`,
+  milli ten `SKINS/SKG`, organik govde `ORG` lathe geometrileri, eklemli uzuvlar `armParts/legParts`,
+  gercek bacak orani `LEGX/LEGK`), `horse()`, `elephant()`, `shipRig()` (dumen carki/yeke pivotu),
+  `hat()` (milli baslik), `stdPole()` (tug/kartal).
+- **Cizim**: `template()` her tur+takim+varyant icin parcalari hareketli pivotlara gore birlestirir
+  (`bake`, vertex rengi + ortam golgesi) ve her parca icin bir `InstancedMesh` olusturur.
+  `drawUnits()` her karede matrisleri CPU'da hesaplar (yurume, kol sallama, beden egilmesi,
+  dortnal, dumen donusu, gemi yalpasi). Az cizim cagrisi bu tasarimin temelidir: yeni parca
+  eklemek istersen pivot (yeni InstancedMesh) yerine statik parcaya ekle.
+- **Malzemeler**: `UMAT` (birlikler, Phong + kenar isigi + doku shaderi), `DMAT` (cevre, sadece
+  yuksek kalite), `VMAT` (Lambert, dusuk kalite), `GRASSMAT` (ruzgarli cim), bayrak dalga shaderi `flagMat`.
+- **Cevre**: `buildDecor()` agaclar, daglar, simge yapilar (`marks`: kaleler, sehirler, kayaliklar),
+  mazgalli `castle()`, `house()`, karargahlar, ruzgarli cim ve cicekler (InstancedMesh).
+- **Kalite**: `QL` 1-3; ortalama 33 fps altinda otomatik dusurur. Dusuk kalitede yuvarlak parcalar
+  kutuya doner (`LOWG`). iPhone'da (`IOS`) orta kaliteyle ve en fazla 1.5 piksel yogunluguyla baslar;
+  WebGL baglami kaybolursa en dusuk kaliteyle kendini yeniden yukler.
+- **Ses**: WebAudio ile sentez; milli bandolar `MUS` (mehter, turkic, viking, fife, taiko, gong ...),
+  kameraya yakinliga gore ses seviyesi.
+- **Oynanis**: POV kamerasi (gemide dumen basindan bakis), can/moral gostergesi, darbe sarsintisi,
+  vurus aninda kisa donma, cift/uclu oldurme anonsu, savas narasi (F), yedek kuvvet ve ganimet altini,
+  dusman yedekleri, rutbe, 14 nisan, gunun savasi, yere vurus izleri (devler, kahramanlar, filler).
+- Test ve hata ayiklama icin `window.__ts` disari acik (load, form, fight, step, setCam, S, BATTLES ...).
+
+## 5. Kurallar
+
+- Cikti dosyalarinda yabanci karakter yok (emoji, kutu cizim karakteri, Kiril, Cince vb.).
+  Turkce harfler serbest. Kod yorumlari ASCII Turkce.
+- Her yeni metin iki dile de eklenir (`strings.js` tr ve en).
+- Her yeni savas: `data.js` girisi + `battle.<id>.name/lead/sum/tip/note/geo/cmd0/cmd1` metinleri
+  + gerekiyorsa bayrak (`flagCanvas`), simge yapi (`marks`), muzik ailesi.
+- Dengeyi `tools/balance.js` ile dogrula: dogru taktikle kazanilabilir, yanlis taktikle kaybedilir olmali.
+- Telefon performansi oncelikli. Degisiklikten sonra `npm test` calistir (CI de calistirir).
+- Guvenlik: satir ici script/olay isleyici ekleme (CSP engeller), dis adres (http/https) ekleme,
+  `eval` kullanma. Gizli anahtar (imza, sk_ RevenueCat) asla repoya girmez.
+
+## 6. Test araclari (tools/)
+
+Gerekli: Node 20+ (Playwright devDependency olarak gelir; ilk kez `npx playwright install chromium`).
+
+    node tools/balance.js [savas]  # basliksiz denge benzetimi (12 deneme), ordular tools/armies.json
+    node tools/smoke.mjs [--shots KLASOR] [--only id1,id2]
+                                   # dist/ uzerinde 34 savas + CSP ihlali + dis istek + arayuz kontrolu
+    node tools/native-sim.mjs      # sahte Android tarafiyla kopru testi (kayit, geri tusu, magaza)
+    npm run verify                 # yayin guvenlik denetimi (45 kontrol)
+
+## 7. Bilinen durumlar
+
+- Gercek telefonda performans olculmedi. CI'dan inen test APK'si ile Android'de denenmeli;
+  iPhone icin Mac + Xcode ya da TestFlight gerekir.
+- iPhone'daki Claude uygulamasinda gorulen "An iOS update may fix this" mesaji uygulamanin kendi
+  sinirlarindandi; yerel iOS uygulamasinda bellek siniri daha genis. Hafif iPhone modu korunuyor.
+- Modeller kodla uretilen primitiflerden; ileride glTF modellere gecis dusunulebilir.
+- `design/Tarih_Savaslari_Satin_Alma_Plani.pdf` 27 savasa gore yazildi; Asya paketi ve 34 savas icin guncellenmeli.
+
+## 8. Siradaki adimlar
+
+1. CI'dan "tarih-savaslari-TEST-apk" indirip Android telefonda dene (rehber PDF bolum 3).
+2. Yukleme anahtarini (upload keystore) olustur, GitHub Secrets'a ekle (rehber bolum 5).
+3. Google Play Console: uygulama, urunler (pack_efsane ... cos_gold, ayni kimliklerle), kapali test.
+4. RevenueCat projesi: Play ve App Store uygulamalari, genel SDK anahtarlari -> GitHub Variables.
+5. iOS: Apple Developer hesabi, Xcode ile imzalama, TestFlight.
