@@ -232,7 +232,8 @@ function step(dt){
     if (s.cmd && u.rt <= 0){ const e = nearest(u); u.cmdFight = !!(e && Math.hypot(e.x-u.x, e.z-u.z) < 6); }
     if (s.bearer && u.lead && u.lead.alive){
       // komutanin arkasinda ve yaninda kendi yolunu izler; komutan hizlanirsa geride kalir, sonra yetisir
-      const c = u.lead, f = c.face, bx = c.x - Math.sin(f)*2.6 + Math.cos(f)*u.side, bz = c.z - Math.cos(f)*2.6 - Math.sin(f)*u.side;
+      // oyuncu komutani yonetirken sancaktarlar kanatlara acilir: kameranin onunu kapatmaz
+      const c = u.lead, f = c.face, bk = c.ctl ? .6 : 2.6, sd = c.ctl ? (u.side < 0 ? -3.4 : 3.4) : u.side, bx = c.x - Math.sin(f)*bk + Math.cos(f)*sd, bz = c.z - Math.cos(f)*bk - Math.sin(f)*sd;
       if (u.rt <= 0){ u.tgt = {x:bx + rnd(-.4,.4), z:bz + rnd(-.4,.4)}; u.rt = rnd(.4,.8); }
       const dx = u.tgt.x - u.x, dz = u.tgt.z - u.z, d = Math.hypot(dx, dz);
       if (d > .8){ const v = s.spd*(d > 6 ? 1.15 : d > 2.5 ? 1 : .6), sp = v*dt; u.x += dx/d*sp; u.z += dz/d*sp; u.mv = v; u.dmx = dx/d*v; u.dmz = dz/d*v; u.face = lerpA(u.face, Math.atan2(dx, dz), Math.min(1, dt*5)); }
@@ -545,6 +546,38 @@ const ORG = {
   hhead: () => latheGeo([[0,.5],[.34,.48],[.5,.34],[.5,.14],[.42,-.08],[.35,-.28],[.31,-.4],[.26,-.48],[0,-.5]], 10, v => { if (v.x < 0 && v.y > .05) v.x *= 1.12; if (v.y < -.1) v.x *= .9; }),
   hneck: () => latheGeo([[0,.5],[.36,.5],[.4,.3],[.46,0],[.52,-.3],[.55,-.5],[0,-.5]], 10)
 };
+/* gemi govdesi: kesitlerden orulur. z: -.5 kic, +.5 pruva; y: 0 guverte kenari, -1 omurga.
+   Pruvada sivrilir, kicta genis ayna, uclara dogru yukselen guverte hatti (sheer), govde ust kenara dogru hafif iceri
+   doner (tumblehome). paint(x, y, z) her kosenin rengini verir: su alti, boya bantlari, tahta kaplama cizgileri. */
+function hullGeo(o, paint){
+  const NS = 20, P = [], C = [], I = [], col = new THREE.Color();
+  // yarim kesit (sol taraf, guverte kenarindan omurgaya): once dik borda, sonra yuvarlak sintine
+  const half = []; for (let k = 0; k <= 14; k++){ const t = k/14; half.push([1 - o.tumble*(1 - t), -.62*t]); }
+  for (let k = 1; k <= 7; k++){ const a = k/7*Math.PI/2; half.push([Math.cos(a), -.62 - .38*Math.sin(a)]); }
+  const sec = half.map(([x, y]) => [-x, y]).concat(half.slice(0, -1).reverse().map(([x, y]) => [x, y])), NC = sec.length - 1;
+  const wid = z => z > o.bowStart ? Math.pow(Math.max(0, Math.cos((z - o.bowStart)/(.5 - o.bowStart)*Math.PI/2)), o.bowSharp) : z < -.38 ? o.stern + (1 - o.stern)*Math.cos((-.38 - z)/.12*Math.PI/2) : 1;
+  const dep = z => 1 - .45*Math.pow(Math.abs(z)/.5, 3);
+  const sheer = z => o.sheer*Math.pow(2*z, 2) + (z < 0 ? o.sternRise*Math.pow(-2*z, 3) : o.bowRise*Math.pow(2*z, 3));
+  for (let i = 0; i <= NS; i++){ const z = -.5 + i/NS, w = Math.max(.02, wid(z)), d = dep(z), sh = sheer(z);
+    for (let j = 0; j <= NC; j++){ const x = sec[j][0]*w, y = sh + sec[j][1]*d*(1 + sh*.3);
+      P.push(x, y, z); paint(col, x, y, z, sh); C.push(col.r, col.g, col.b); } }
+  for (let i = 0; i < NS; i++) for (let j = 0; j < NC; j++){ const a = i*(NC + 1) + j, b2 = a + NC + 1; I.push(a, a + 1, b2, a + 1, b2 + 1, b2); }   // yuzler disa bakar
+  // guverte: kenar hattini izleyen duz zemin (sheer ile birlikte yukselir)
+  const base = P.length/3;
+  for (let i = 0; i <= NS; i++){ const z = -.5 + i/NS, w = Math.max(.02, wid(z))*(1 - o.tumble)*.98, y = sheer(z) - .05; P.push(-w, y, z, w, y, z); paint(col, 0, 9, z, 0); C.push(col.r, col.g, col.b, col.r, col.g, col.b); }
+  for (let i = 0; i < NS; i++){ const a = base + i*2; I.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }   // guverte yukari bakar
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
+  g.computeVertexNormals(); return g;
+}
+// yelken: ruzgarla sismis ince kavisli levha (iki yuzu de gorunur); lateen: ucgen latin yelkeni
+function sailGeo(tri){
+  const g = new THREE.BoxGeometry(1, 1, .02, 6, 6, 1), P = g.attributes.position;
+  for (let i = 0; i < P.count; i++){ let x = P.getX(i), y = P.getY(i); const u = x + .5, v = y + .5;
+    let b = Math.sin(Math.PI*u)*Math.sin(Math.PI*Math.min(1, v*.85 + .12));
+    if (tri){ x = -.5 + u*(1 + v*(-.92)); y = -.5 + u*v; b = Math.sin(Math.PI*Math.min(1, u*1.1))*(1 - v*.5)*.9; }   // ucgen: kare agi ucgene katlanir
+    P.setXYZ(i, x, y, P.getZ(i) + b*.45); }
+  g.computeVertexNormals(); return g;
+}
 function shieldGeo(draw, bend){
   const sh = new THREE.Shape(); draw(sh);
   const g = new THREE.ExtrudeGeometry(sh, {depth:.05, bevelEnabled:true, bevelThickness:.018, bevelSize:.02, bevelSegments:1, curveSegments:5, steps:1});
@@ -567,7 +600,7 @@ function tuftGeo(n, h0, w){
 const GE = {box:new THREE.BoxGeometry(1,1,1), tuft:tuftGeo(4, .34, .036), flower:new THREE.IcosahedronGeometry(.06, 0), sph:new THREE.SphereGeometry(1,8,6), cyl:new THREE.CylinderGeometry(1,1,1,8),
   cone:new THREE.ConeGeometry(1,1,8), cone4:new THREE.ConeGeometry(1,1,4), blob:new THREE.CircleGeometry(1,12), bow:new THREE.TorusGeometry(.36,.025,3,8,Math.PI),
   torso:ORG.torso(), limb:ORG.limb(), head:ORG.head(), skirt:ORG.skirt(), uarm:ORG.uarm(), farm:ORG.farm(), thigh:ORG.thigh(), calf:ORG.calf(),
-  kite:ORG.kite(), heater:ORG.heater(), scutum:ORG.scutum(), rshield:ORG.rshield(), hbarrel:ORG.hbarrel(), hleg:ORG.hleg(), hoof:ORG.hoof(),
+  kite:ORG.kite(), heater:ORG.heater(), scutum:ORG.scutum(), rshield:ORG.rshield(), sail:sailGeo(false), lsail:sailGeo(true), hbarrel:ORG.hbarrel(), hleg:ORG.hleg(), hoof:ORG.hoof(),
   foot:ORG.foot(), hand:ORG.hand(), hair:ORG.hair(), helm:ORG.helm(), wrap:ORG.wrap(),
   hbody:ORG.hbody(), hhead:ORG.hhead(), hneck:ORG.hneck(), jt:new THREE.SphereGeometry(1,6,4), tcone:new THREE.CylinderGeometry(.35,.5,1,6),
   arrow:new THREE.BoxGeometry(.035,.035,.8), ball:new THREE.SphereGeometry(.2,8,6), flag:new THREE.PlaneGeometry(1,.62,12,3), ico:new THREE.IcosahedronGeometry(1,0)};
@@ -657,10 +690,27 @@ const ground = (() => {
   g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*3), 3));
   const m = new THREE.Mesh(g, groundMat); m.receiveShadow = true; scene.add(m); return m;
 })();
+const WSKY = {value:new THREE.Color(0xb8d0e0)};
 const water = (() => {
   const g = new THREE.PlaneGeometry(1400, 1400, 40, 40); g.rotateX(-Math.PI/2);
   g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*3), 3));
-  const m = new THREE.Mesh(g, new THREE.MeshPhongMaterial({vertexColors:true, map:waterTex, shininess:70, specular:0x6a8a9a})); m.position.y = -.35; scene.add(m); return m;
+  const wm = new THREE.MeshPhongMaterial({vertexColors:true, map:waterTex, shininess:240, specular:0x4a6070});
+  // dalgalar: dort yonden gelen sinus dalgalarinin egimi her pikselde normali oynatir (gunes parilti yapar),
+  // bakis acisi yatiklastikca gokyuzu yansir (ufka dogru acik renk). Geometri degismez: telefonda ucuz.
+  wm.onBeforeCompile = sh => { sh.uniforms.uT = FLAGT; sh.uniforms.uSky = WSKY;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;\nuniform float uT;\nuniform vec3 uSky;')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        vec2 wp = vWP.xz; float wt = uT;
+        vec2 d1 = vec2(.8, .6), d2 = vec2(-.5, .86), d3 = vec2(.2, -.98), d4 = vec2(-.9, -.3), d5 = vec2(.6, -.8);
+        vec2 wg = d1*.13*cos(dot(d1, wp)*.35 + wt*1.1) + d2*.13*cos(dot(d2, wp)*.53 + wt*1.4)
+                + d3*.12*cos(dot(d3, wp)*1.1 + wt*2.1) + d4*.11*cos(dot(d4, wp)*2.3 + wt*3.0) + d5*.07*cos(dot(d5, wp)*4.1 + wt*4.2);
+        normal = normalize((viewMatrix * vec4(normalize(vec3(-wg.x, 1.0, -wg.y)), 0.0)).xyz);`)
+      .replace('#include <dithering_fragment>', `float wfr = pow(1.0 - max(dot(normal, normalize(vViewPosition)), 0.0), 4.0);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, uSky, clamp(wfr*.6, 0.0, .55));
+        #include <dithering_fragment>`); };
+  wm.customProgramCacheKey = () => 'water2';
+  const m = new THREE.Mesh(g, wm); m.position.y = -.35; scene.add(m); return m;
 })();
 const noiseV = new Float32Array(ground.geometry.attributes.position.count).map(() => Math.random());
 function paintGround(b){
@@ -738,13 +788,14 @@ function bake(items, aoM, ao){
   let n = 0; for (const it of items) n += nonIdx(it.geo).attributes.position.count;
   const pos = new Float32Array(n*3), nor = new Float32Array(n*3), col = new Float32Array(n*3); let o = 0;
   for (const it of items){
-    const g = nonIdx(it.geo), P = g.attributes.position, N = g.attributes.normal;
+    const g = nonIdx(it.geo), P = g.attributes.position, N = g.attributes.normal, VC = g.attributes.color;
     _n3.getNormalMatrix(it.m); _c.setHex(it.col);
     for (let i = 0; i < P.count; i++, o++){
       _v.fromBufferAttribute(P, i).applyMatrix4(it.m); pos[o*3] = _v.x; pos[o*3+1] = _v.y; pos[o*3+2] = _v.z;
       let k = 1; if (ao){ const wy = aoM ? _v2.copy(_v).applyMatrix4(aoM).y : _v.y; k = .68 + .32*Math.min(1, Math.max(0, wy/1.25)); }
       _v.fromBufferAttribute(N, i).applyMatrix3(_n3).normalize(); nor[o*3] = _v.x; nor[o*3+1] = _v.y; nor[o*3+2] = _v.z;
-      col[o*3] = _c.r*k; col[o*3+1] = _c.g*k; col[o*3+2] = _c.b*k;
+      if (VC){ col[o*3] = VC.getX(i)*k; col[o*3+1] = VC.getY(i)*k; col[o*3+2] = VC.getZ(i)*k; }
+      else { col[o*3] = _c.r*k; col[o*3+1] = _c.g*k; col[o*3+2] = _c.b*k; }
     }
   }
   const geo = new THREE.BufferGeometry();
@@ -1030,21 +1081,18 @@ function shipRig(b, style, team, fac, big){
   const [tc, tc2] = TC[team], wood = style === 'line' ? 0x2a2420 : 0x6b4a2b, dk = 0x3a2a1a, sail = 0xefe8d6;
   const L = style === 'line' ? 5.6 : style === 'galleon' || style === 'galleass' ? 5 : style === 'fire' ? 3.2 : 4.2;
   const W = style === 'line' ? 1.6 : style === 'galleon' || style === 'galleass' ? 1.4 : 1.0, Hh = style === 'line' ? 1.5 : style === 'galleon' ? 1.2 : .6;
-  part(GE.box, wood, W, Hh*.7, L, 0, Hh*.65 - .25, 0, b);                       // ust govde
-  part(GE.box, _c.setHex(wood).multiplyScalar(.8).getHex(), W*.72, Hh*.45, L*.9, 0, Hh*.2 - .3, 0, b);  // daralan karina
-  part(GE.box, 0x1e1712, W*.18, .25, L*.92, 0, -.32, 0, b);                       // omurga
-  part(GE.box, _c.setHex(wood).multiplyScalar(1.25).getHex(), W*1.04, .08, L*1.0, 0, Hh*.38 - .25, 0, b);   // borda kusagi
-  const bow = part(GE.cone4, wood, W*.72, L*.28, Hh*.7, 0, Hh/2 - .25, L/2 + L*.12, b); bow.rotation.set(Math.PI/2, Math.PI/4, 0);
-  part(GE.box, tc, W*1.02, .14, L*.98, 0, Hh - .32, 0, b);                       // renk kusagi
-  part(GE.box, 0x8a6a40, W*.92, .06, L*.95, 0, Hh - .22, 0, b);                  // guverte
+  // govde: kesitlerden orulmus tek parca; su alti, boya bantlari ve tahta kaplama kose renkleriyle
+  const deckY = Hh - .22, keelY = -.85, depth = deckY - keelY, HL = L*1.22, waterN = (-.35 - deckY)/depth;
+  part(hullFor(style, team, deckY, depth, waterN), 0xffffff, W/2, depth, HL, 0, deckY, 0, b);
+  part(GE.box, 0x1e1712, .06, .25, HL*.7, 0, keelY + .05, 0, b);                // omurga
   const big3 = style === 'line' || style === 'galleon';
   const mast = (z, h, sails, lat) => {
     part(GE.cyl, dk, .07, h, .07, 0, Hh - .2 + h/2, z, b);
-    if (lat){ const sl = part(GE.cone4, big3 ? sail : tc, .04, h*.7, L*(big3 ? .2 : .32), 0, Hh + h*(big3 ? .55 : .45), z - (big3 ? L*.08 : 0), b); if (!big3) sl.rotation.y = Math.PI/4; return; }
+    if (lat){ const sl = part(GE.lsail, big3 ? sail : tc, L*(big3 ? .3 : .55), h*(big3 ? .62 : .78), .28, .06, Hh + h*(big3 ? .5 : .46), z - (big3 ? L*.1 : L*.06), b); sl.rotation.y = -Math.PI/2; return; }
     // alt yelken guverteden yuksekte baslar: dumendeki gozun onu acik kalir
     const y0 = Hh + (big3 ? 1.75 : .35), span = Hh - .2 + h - y0 - .15, hs = span/sails*.92;
     for (let i = 0; i < sails; i++){ const w = W*(1.2 - i*.2), y = y0 + i*span/sails + hs/2;
-      part(GE.box, sail, w, hs, .05, 0, y, z + .08, b); if (i === 0) part(GE.box, tc, w*1.01, .1, .06, 0, y - hs/2 + .05, z + .09, b);
+      part(GE.sail, sail, w, hs, .3, 0, y, z + .06, b); if (i === 0) part(GE.box, tc, w*.9, .08, .06, 0, y - hs/2 + .06, z + .09, b);
       part(GE.box, dk, w*1.1, .05, .05, 0, y + hs/2, z, b); }
   };
   if (style === 'trireme' || style === 'galley' || style === 'galleass'){
@@ -1060,15 +1108,14 @@ function shipRig(b, style, team, fac, big){
   } else if (style === 'fire'){
     mast(0, 1.6, 1, false); for (let i = 0; i < 5; i++) part(GE.cone, i % 2 ? 0xff9a2a : 0xffd04a, .25, .9, .25, (i % 3 - 1)*.3, Hh + .2, -1.2 + i*.6, b);
   } else {
-    part(GE.box, wood, W*1.02, .8, 1.2, 0, Hh + .2, -L/2 + .6, b); part(GE.box, wood, W*.95, .5, .9, 0, Hh + .05, L/2 - .6, b);
+    part(GE.box, wood, W*.8, .55, 1.1, 0, Hh + .12, -L/2 + .45, b); part(GE.box, tc, W*.82, .08, 1.12, 0, Hh + .4, -L/2 + .45, b); part(GE.box, wood, W*.6, .35, .8, 0, Hh + .02, L/2 - .3, b);
     const decks = style === 'line' ? 2 : 1;
-    for (let d = 0; d < decks; d++) for (let i = 0; i < 6; i++) [-1,1].forEach(sd => part(GE.box, 0x111111, .05, .12, .16, sd*(W/2 + .01), .1 + d*.42, -L*.38 + i*L*.15, b));
-    if (style === 'line') for (let d = 0; d < decks; d++) part(GE.box, 0xd9b45a, W*1.03, .12, L*.96, 0, .24 + d*.42, 0, b);
+    for (let d = 0; d < decks; d++) for (let i = 0; i < 7; i++) [-1,1].forEach(sd => part(GE.box, 0x111111, .05, .1, .14, sd*(W/2*(d ? .955 : .99) + .005), .11 + d*.42, -L*.4 + i*L*.13, b));   // top lumbozlari
     mast(-L*.28, 3.6, 1, true); mast(0, 4.6, 3, false); mast(L*.3, 4.0, 2, false);
     const bs = part(GE.cyl, dk, .05, 1.8, .05, 0, Hh + .2, L/2 + .9, b); bs.rotation.x = 1.2;
   }
   // tayfa: guvertede birkac denizci (sabit, tek cizimde)
-  const crew = (x, z) => { part(GE.box, tc, .22, .36, .15, x, Hh - .02, z, b); part(GE.sph, SKIN, .08, .09, .08, x, Hh + .24, z, b); part(GE.box, DARK, .2, .14, .14, x, Hh - .27, z, b); };
+  const crew = (x, z) => { part(GE.torso, tc, .22, .3, .15, x, Hh - .02, z, b); part(GE.head, SKIN, .07, .085, .075, x, Hh + .2, z, b); part(GE.thigh, DARK, .1, .3, .1, x, Hh - .3, z, b); };
   if (style !== 'fire') [[-W*.3, L*.22], [W*.28, -L*.05], [-W*.25, -L*.18], [W*.3, L*.3]].forEach(([x, z]) => crew(x, z));
   // dumen: kalyon ve hat gemisinde dumen carki, kadirgada yeke (dumen kolu)
   let helm, helmY, helmZ, axis;
@@ -1092,6 +1139,24 @@ function shipRig(b, style, team, fac, big){
     ln(0, mh, L/2 + 1.4, Hh + .6); ln(0, mh, -L/2 + .2, Hh + .9); ln(-L*.3, Hh + 3, -L/2, Hh + .8); [-1,1].forEach(sd => { const r = part(GE.box, 0x2a2018, .02, 2.6, .02, sd*W*.45, Hh + 1.5, .2, b); r.rotation.z = sd*.18; }); }
   const top = big3 ? Hh + 4.4 : style === 'galleass' ? Hh + 3.6 : Hh + 2.2;
   return {fl:banner(b, fac, 0, top - (big ? 1 : .6), -.1, big ? 1.6 : 1, big ? 1.4 : .9), helm, helmY, helmZ, axis, L};
+}
+const HULLS = new Map();
+function hullFor(style, team, deckY, depth, waterN){
+  const key = style + '|' + TC[team][0] + '|' + deckY.toFixed(2); let g = HULLS.get(key); if (g) return g;
+  const tc = TC[team][0], line = style === 'line', gal = style === 'galleon' || style === 'galleass', oared = style === 'trireme' || style === 'galley' || style === 'fire';
+  const o = line ? {bowStart:.26, bowSharp:.7, stern:.78, sheer:.04, sternRise:.3, bowRise:.1, tumble:.14}
+    : gal ? {bowStart:.24, bowSharp:.75, stern:.72, sheer:.06, sternRise:.5, bowRise:.18, tumble:.12}
+    : {bowStart:.3, bowSharp:1.25, stern:.3, sheer:.1, sternRise:.55, bowRise:.08, tumble:.04};
+  const base = new THREE.Color(line ? 0x1f1b18 : style === 'trireme' ? 0x4a3020 : 0x6b4a2b), band = new THREE.Color(line ? 0xc9a14a : tc), under = new THREE.Color(line ? 0x8a5232 : 0x2a1e16), deck = new THREE.Color(0x9a7a4e);
+  g = hullGeo(o, (c, x, y, z, sh) => {
+    if (y > 5){ c.copy(deck).multiplyScalar(.92 + .08*Math.sin(x*60)); return; }
+    const yw = deckY + y*depth;                                                   // dunya yuksekligi
+    if (y < waterN + .04){ c.copy(under); return; }                              // su alti boyasi (bakir / zift)
+    if (line && ((yw > .03 && yw < .19) || (yw > .45 && yw < .61))){ c.copy(band); return; }   // top siralari boyunca sari seritler (Nelson dama)
+    if (!line && y > sh - .1){ c.copy(band); return; }                           // ust kenarda renk kusagi
+    c.copy(base).multiplyScalar(.9 + .1*((Math.floor(yw*9) & 1) ? 1 : .7));        // tahta kaplama siralari
+  });
+  HULLS.set(key, g); return g;
 }
 let RIGHV = 0;
 function rig(type, team, flagged, hv){
@@ -1470,42 +1535,176 @@ const fireballs = [...Array(6)].map(() => { const m = new THREE.Mesh(GE.sph, new
 const tracers = [...Array(14)].map(() => { const m = new THREE.Mesh(GE.box, new THREE.MeshBasicMaterial({color:0xffe08a, transparent:true, depthWrite:false})); m.visible = false; scene.add(m); return {m, t:0}; });
 let fbi = 0, tri = 0, shake = 0, routN = 0, routT = 0, hurt = 0, kick = 0, bobT = 0;
 
-/* ---------- ses ---------- */
-let AC = null, NB = null, master = null, muted = !!SAVE.muted, sb = 0, drumT = 0, drumI = 0;
+/* ---------- ses ----------
+   Butun sesler WebAudio ile uretilir (kayit dosyasi yok, internet yok, uygulama boyutu artmaz).
+   - Mekan: her ses kameraya gore sag/sol (panner) ve uzaklik (kisilma + bogukluk); acik alan yankisi (uretilmis yanki)
+   - Silahlar: kilic carpismasi (metal tinlamasi), kalkana vurus (tahta), et/zirh darbesi, ok (yay teli + vinlama),
+     tufek (keskin patlama + vadide yanki), top (derin gumbur), at nali, at kisnemesi
+   - Insan sesi: formant sentezi. Ses telleri = testere dalga + nefes gurultusu; girtlak ve agiz = 3 bant filtre
+     (a, e, o, u unlulari). Savas narasi, hamle "hah", yaralanma, olum cigligi, kalabalik ugultusu.
+   - Butce: saniyede belirli sayida ses (sb, vb); uzaktaki ve duyulmayacak sesler hic uretilmez (telefon icin). */
+let AC = null, NB = null, master = null, comp = null, rvbIn = null, muted = !!SAVE.muted, sb = 0, vb = 0, drumT = 0, drumI = 0;
+function impulse(sec, decay){
+  const n = Math.floor(AC.sampleRate*sec), b = AC.createBuffer(2, n, AC.sampleRate);
+  for (let c = 0; c < 2; c++){ const d = b.getChannelData(c); let lp = 0;
+    for (let i = 0; i < n; i++){ const k = i/n; lp += ((Math.random()*2 - 1) - lp)*(.55 - k*.4); d[i] = lp*Math.pow(1 - k, decay)*(i < 90 ? i/90 : 1); } }
+  return b;
+}
 function audioInit(){
   if (AC){ if (AC.state === 'suspended') AC.resume(); return; }
   try {
-    AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = .55; master.connect(AC.destination);
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    comp = AC.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = .004; comp.release.value = .22; comp.connect(AC.destination);
+    master = AC.createGain(); master.gain.value = muted ? 0 : .55; master.connect(comp);
+    // acik alan yankisi: tum sesler kuru + yanki olarak karisir; uzaktaki ses daha cok yanki tasir
+    const cv = AC.createConvolver(); cv.buffer = impulse(1.7, 3.2); rvbIn = AC.createGain(); rvbIn.gain.value = 1; const ro = AC.createGain(); ro.gain.value = .32;
+    rvbIn.connect(cv); cv.connect(ro); ro.connect(master);
     NB = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const d = NB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random()*2 - 1;
   } catch(e){ AC = null; }
 }
-function noise(dur, type, f, vol, q){
-  if (!AC || muted) return; const t0 = AC.currentTime, s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain();
-  s.buffer = NB; fl.type = type; fl.frequency.value = f; fl.Q.value = q || 1;
-  g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + dur);
-  s.connect(fl); fl.connect(g); g.connect(master); s.start(t0, Math.random()*.5); s.stop(t0 + dur + .05);
+// mekan: x,z verilirse kameraya gore yon ve uzaklik; verilmezse arayuz sesi (ortada, tam ses)
+const _ear = new THREE.Vector3();
+function spot(x, z, vol, wet, y){
+  if (!AC || muted) return null;
+  let g = vol, pan = 0, cut = 16000, w = wet == null ? .18 : wet;
+  if (x != null){
+    const cp = cam.position, dx = x - cp.x, dy = (y == null ? hY(x, z) + 1.2 : y) - cp.y, dz = z - cp.z, d = Math.hypot(dx, dy, dz);
+    g = vol/(1 + Math.pow(d/11, 1.35)); if (g < .012 || d > 160) return null;
+    const m = cam.matrixWorld.elements; pan = Math.max(-.85, Math.min(.85, (dx*m[0] + dy*m[1] + dz*m[2])/Math.max(d, 1)));
+    cut = Math.max(700, 17000/(1 + d/18)); w = Math.min(.75, w + d/120);
+  }
+  const t0 = AC.currentTime, inG = AC.createGain(), fl = AC.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = cut; inG.gain.value = g;
+  let tail = fl; inG.connect(fl);
+  if (pan && AC.createStereoPanner){ const p = AC.createStereoPanner(); p.pan.value = pan; fl.connect(p); tail = p; }
+  tail.connect(master); const wg = AC.createGain(); wg.gain.value = w; tail.connect(wg); wg.connect(rvbIn);
+  return {n:inG, t:t0};
 }
-function tone(f0, f1, dur, type, vol, delay){
-  if (!AC || muted) return; const t0 = AC.currentTime + (delay || 0), o = AC.createOscillator(), g = AC.createGain();
-  o.type = type; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
-  g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + .02); g.gain.exponentialRampToValueAtTime(.001, t0 + dur);
-  o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + .05);
+function nz(o, dur, type, f, vol, q, f2, at, delay){
+  const t0 = o.t + (delay || 0), s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = NB; fl.type = type; fl.frequency.setValueAtTime(f, t0); if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t0 + dur); fl.Q.value = q || 1;
+  g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + (at || .003)); g.gain.exponentialRampToValueAtTime(.0005, t0 + dur);
+  s.connect(fl); fl.connect(g); g.connect(o.n); s.start(t0, Math.random()*.6); s.stop(t0 + dur + .05);
 }
+function os(o, type, f0, f1, dur, vol, at, delay){
+  const t0 = o.t + (delay || 0), v = AC.createOscillator(), g = AC.createGain(); v.type = type;
+  v.frequency.setValueAtTime(f0, t0); if (f1 && f1 !== f0) v.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+  g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + (at || .004)); g.gain.exponentialRampToValueAtTime(.0005, t0 + dur);
+  v.connect(g); g.connect(o.n); v.start(t0); v.stop(t0 + dur + .05);
+}
+// eski cagrilar icin (arayuz sesleri, bandolar)
+function noise(dur, type, f, vol, q){ const o = spot(null, null, 1); if (o) nz(o, dur, type, f, vol, q); }
+function tone(f0, f1, dur, type, vol, delay){ const o = spot(null, null, 1, .1); if (o) os(o, type, f0, f1, dur, vol, .02, delay); }
+
+/* insan sesi: formant sentezi. Erkek gogus sesi; bagirirken perde ve birinci formant yukselir */
+const VOW = {a:[760, 1150, 2500], o:[560, 880, 2450], e:[560, 1800, 2550], u:[420, 950, 2300], ae:[690, 1650, 2450]};
+let shaper = null;
+function voice(x, z, v){
+  const o = spot(x, z, v.vol || .5, v.wet == null ? .22 : v.wet, v.y); if (!o) return;
+  if (!shaper){ shaper = new Float32Array(256); for (let i = 0; i < 256; i++){ const k = i/128 - 1; shaper[i] = Math.tanh(k*2.2); } }
+  const t0 = o.t + (v.delay || 0), dur = v.dur, k = v.size || 1, f0 = v.f0/k, f1 = (v.f1 || v.f0*.8)/k;
+  const src = AC.createOscillator(); src.type = 'sawtooth';
+  src.frequency.setValueAtTime(f0*.82, t0); src.frequency.linearRampToValueAtTime(f0, t0 + Math.min(.08, dur*.2));
+  if (v.peak) src.frequency.linearRampToValueAtTime(v.peak/k, t0 + dur*.45);
+  src.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+  const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = 4.5 + Math.random()*1.5; lg.gain.value = f0*(v.vib || .008); lfo.connect(lg); lg.connect(src.frequency);
+  // gercek sesteki duzensiz titreme (jitter): yavas suzulmus gurultu perdeyi rastgele oynatir
+  const jit = AC.createBufferSource(), jf = AC.createBiquadFilter(), jg = AC.createGain(); jit.buffer = NB; jit.loop = true; jf.type = 'lowpass'; jf.frequency.value = 28; jg.gain.value = f0*(v.rough || 1.1);
+  jit.connect(jf); jf.connect(jg); jg.connect(src.frequency);
+  const ws = AC.createWaveShaper(); ws.curve = shaper; const pre = AC.createGain(); pre.gain.value = v.strain || 1.2; src.connect(pre); pre.connect(ws);
+  // nefes ve hiriltili ses (rasp): gurultu de ayni girtlaktan gecer
+  const br = AC.createBufferSource(), bf = AC.createBiquadFilter(), bg = AC.createGain(); br.buffer = NB; bf.type = 'bandpass'; bf.frequency.value = 1600; bf.Q.value = .7; bg.gain.value = v.rasp || .12; br.connect(bf); bf.connect(bg);
+  const sum = AC.createGain(), env = AC.createGain(), fa = VOW[v.vow || 'a'], fb = VOW[v.vow2 || v.vow || 'a'];
+  [[1, 5.5], [.62, 8], [.3, 10]].forEach(([gn, q], i) => { const f = AC.createBiquadFilter(), fg = AC.createGain(); f.type = 'bandpass'; f.Q.value = q;
+    const sh = v.shout ? (i === 0 ? 1.12 : 1.05) : 1; f.frequency.setValueAtTime(fa[i]*sh/Math.sqrt(k), t0); f.frequency.linearRampToValueAtTime(fb[i]*sh/Math.sqrt(k), t0 + dur*.85);
+    fg.gain.value = gn; ws.connect(f); bg.connect(f); f.connect(fg); fg.connect(sum); });
+  const at = v.att || .035;
+  env.gain.setValueAtTime(.0001, t0); env.gain.exponentialRampToValueAtTime(1, t0 + at); env.gain.setValueAtTime(1, t0 + Math.max(at, dur*(v.hold || .6))); env.gain.exponentialRampToValueAtTime(.0005, t0 + dur);
+  sum.connect(env); env.connect(o.n);
+  if (v.h) nz(o, .07, 'bandpass', 1400, .5*v.h, .8, 0, .004, v.delay);    // "h" sesi: unludan once nefes patlamasi
+  [src, lfo].forEach(n => { n.start(t0); n.stop(t0 + dur + .05); }); [br, jit].forEach(n => { n.start(t0, Math.random()*.5); n.stop(t0 + dur + .05); });
+}
+const rv = (a, b) => a + Math.random()*(b - a);
+const pick = a => a[Math.random()*a.length | 0];
+const vsize = u => u ? (u.type === 'dev' || (u.type === 'komutan' && S.fac[u.team] === 'devler') ? 1.9 : u.type === 'kentaur' ? 1.15 : 1) : 1;
+function canVoice(){ if (vb < 1) return false; vb--; return true; }
 const snd = {
-  clash(){ if (sb-- <= 0) return; noise(.09, 'bandpass', rr(2200,3800), .3, 5); tone(rr(1500,2400), 900, .1, 'triangle', .05); },
-  bow(){ if (sb-- <= 0) return; noise(.16, 'highpass', 2600, .06); },
-  gun(){ noise(.3, 'lowpass', 2400, .55); tone(300, 80, .12, 'square', .08); },
-  fire(){ noise(.7, 'lowpass', 500, .9); tone(110, 35, .5, 'sine', .6); },
-  boom(){ noise(1.4, 'lowpass', 320, 1); tone(80, 25, .9, 'sine', .8); },
-  thud(){ if (sb-- <= 0) return; noise(.18, 'lowpass', 260, .35); },
+  // kilic: metal tinlamasi (uyumsuz kismi sesler hizla soner) + vurus ani; tahta kalkan: tok vurus
+  clash(x, z, wood){ if (sb < 1) return; sb--; const o = spot(x, z, .8, .2); if (!o) return;
+    if (wood){ nz(o, .14, 'lowpass', 1000, 1.3, 1); os(o, 'sine', rv(150, 200), 90, .11, .8); nz(o, .06, 'bandpass', 2400, .35, 3); return; }
+    const f = rv(1100, 2100); [[1, .42, .26], [1.47, .3, .2], [2.09, .26, .16], [2.76, .22, .12], [3.85, .14, .09], [5.4, .1, .06]].forEach(([m, g, d]) => { const ff = f*m*rv(.97, 1.03); os(o, 'sine', ff, ff*rv(.985, .995), d*rv(.7, 1.4), g, .0015); });
+    nz(o, .05, 'highpass', 3500, 1, .8); nz(o, .09, 'bandpass', rv(4200, 6000), .35, 2); nz(o, .22, 'bandpass', rv(2600, 3600), .1, 5, rv(1800, 2400)); os(o, 'triangle', 150, 80, .05, .3); },
+  // ete / zirha darbe
+  hit(x, z, armor){ if (sb < 1) return; sb--; const o = spot(x, z, .4, .12); if (!o) return;
+    nz(o, .09, 'lowpass', armor ? 1600 : 520, .8, 1); os(o, 'sine', armor ? 210 : 110, 55, .08, .5); if (armor) nz(o, .05, 'bandpass', 3600, .2, 4); },
+  // ok: yay teli + havada vinlama
+  bow(x, z){ if (sb < 1) return; sb--; const o = spot(x, z, 1, .15); if (!o) return;
+    os(o, 'triangle', rv(150, 190), 120, .11, .35); nz(o, .03, 'bandpass', 900, .3, 2); nz(o, .4, 'bandpass', 1100, .22, 3, 3200, .08); },
+  arrowHit(x, z, armor){ if (sb < 1) return; sb--; const o = spot(x, z, .6, .1); if (!o) return; nz(o, .05, 'bandpass', armor ? 3000 : 1500, .6, 2); os(o, 'sine', 300, 120, .04, .2); },
+  // tufek: keskin patlama, govde, vadide yanki
+  gun(x, z){ const o = spot(x, z, .85, .45); if (!o) return; nz(o, .02, 'highpass', 2200, 1, .7); nz(o, .32, 'lowpass', 1400, .8, .8); os(o, 'sine', 140, 45, .18, .6); nz(o, .6, 'lowpass', 500, .2, 1, 0, .05, .09); },
+  // top atisi: derin gumbur, uzun yanki
+  fire(x, z){ const o = spot(x, z, 1.1, .55); if (!o) return; os(o, 'sine', 62, 28, .9, 1, .005); nz(o, 1.3, 'lowpass', 280, 1, .8); nz(o, .08, 'highpass', 1500, .8, .7); nz(o, 1.6, 'lowpass', 160, .45, .8, 0, .1, .15); },
+  // patlama / gulle carpmasi
+  boom(x, z){ const o = spot(x, z, 1.2, .5); if (!o) return; os(o, 'sine', 70, 24, 1.1, 1, .005); nz(o, 1.5, 'lowpass', 340, 1, .8); nz(o, .5, 'highpass', 2500, .25, .7, 0, .02, .06);
+    for (let i = 0; i < 4; i++) nz(o, .05, 'bandpass', rv(1500, 4000), .15, 3, 0, .003, .15 + i*rv(.05, .15)); },
+  splash(x, z){ const o = spot(x, z, .8, .3, 0); if (!o) return; nz(o, .9, 'lowpass', 1800, .8, .7, 300, .01); nz(o, .3, 'highpass', 3000, .3, .7); },
+  thud(x, z){ if (sb < 1) return; sb--; const o = spot(x, z, .5, .12); if (!o) return; nz(o, .2, 'lowpass', 260, .7); os(o, 'sine', 90, 45, .15, .45); },
+  hoof(x, z, v){ const o = spot(x, z, v || .35, .08, hY(x, z)); if (!o) return; nz(o, .05, 'lowpass', 700, .9, 1); os(o, 'sine', rv(160, 210), 90, .04, .35); },
+  neigh(x, z){ const o = spot(x, z, .9, .25); if (!o) return; const f = rv(620, 760), d = .9;
+    const v = AC.createOscillator(), l = AC.createOscillator(), lg = AC.createGain(), bp = AC.createBiquadFilter(), g = AC.createGain(), t0 = o.t;
+    v.type = 'sawtooth'; v.frequency.setValueAtTime(f, t0); v.frequency.linearRampToValueAtTime(f*1.35, t0 + .25); v.frequency.exponentialRampToValueAtTime(f*.55, t0 + d);
+    l.frequency.value = rv(9, 13); lg.gain.value = f*.06; l.connect(lg); lg.connect(v.frequency); bp.type = 'bandpass'; bp.frequency.value = 1300; bp.Q.value = 2;
+    g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(.45, t0 + .05); g.gain.exponentialRampToValueAtTime(.0005, t0 + d);
+    v.connect(bp); bp.connect(g); g.connect(o.n); v.start(t0); l.start(t0); v.stop(t0 + d + .05); l.stop(t0 + d + .05); nz(o, d*.8, 'bandpass', 1800, .35, 1.5, 900, .03); },
+  // insan sesleri
+  grunt(u){ if (!u || !canVoice()) return; voice(u.x, u.z, {f0:rv(150, 190), f1:rv(105, 125), dur:rv(.16, .26), vow:pick(['a', 'ae', 'e']), vol:.9, h:1, shout:1, size:vsize(u), rasp:.2, hold:.3}); },
+  pain(u){ if (!u || !canVoice()) return; voice(u.x, u.z, {f0:rv(230, 290), peak:rv(260, 320), f1:rv(160, 190), dur:rv(.28, .42), vow:'a', vow2:'e', vol:.8, shout:1, size:vsize(u), rasp:.24, vib:.014, rough:1.6}); },
+  death(u){ if (!u || !canVoice()) return; voice(u.x, u.z, {f0:rv(240, 300), peak:rv(280, 340), f1:rv(95, 120), dur:rv(.65, .95), vow:'a', vow2:pick(['o', 'u']), vol:.9, shout:1, size:vsize(u), rasp:.32, vib:.016, rough:1.8, hold:.35}); },
+  yell(u, d){ if (!u || !canVoice()) return; voice(u.x, u.z, {f0:rv(150, 185), peak:rv(185, 230), f1:rv(130, 160), dur:d || rv(.9, 1.4), vow:'a', vow2:pick(['o', 'a', 'e']), vol:.8, shout:1, size:vsize(u), rasp:.16, att:.08, hold:.7, delay:rv(0, .35)}); },
+  // takim narasi: kameraya yakin askerlerden bir koro (her biri kendi yerinden duyulur)
+  cry(team, n){ if (!AC || muted) return; const cp = cam.position, list = S.units.filter(u => u.team === team && u.alive && !u.s.fixed && !u.s.ship && !u.rout);
+    list.sort((a, b) => Math.hypot(a.x - cp.x, a.z - cp.z) - Math.hypot(b.x - cp.x, b.z - cp.z));
+    const use = list.slice(0, n || 10); vb += use.length; use.forEach(u => snd.yell(u, rv(1.1, 1.7))); },
   drum(big){ tone(big ? 70 : 95, big ? 40 : 60, big ? .45 : .25, 'sine', big ? .7 : .45); noise(.12, 'lowpass', 400, big ? .4 : .25); },
   zurna(){ if (!AC || muted) return; [523,587,523,466,523].forEach((f,i) => tone(f, f*1.01, .22, 'square', .05, i*.2)); },
-  trumpet(){ if (!AC || muted) return; [[196,0],[262,.55]].forEach(([f,dl]) => { const t0 = AC.currentTime + dl, o = AC.createOscillator(), fl = AC.createBiquadFilter(), g = AC.createGain();
-    o.type = 'sawtooth'; o.frequency.value = f; fl.type = 'lowpass'; fl.frequency.value = 900; g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(.25, t0 + .12); g.gain.setValueAtTime(.25, t0 + .45); g.gain.exponentialRampToValueAtTime(.001, t0 + (dl ? 1.4 : .6));
-    o.connect(fl); fl.connect(g); g.connect(master); o.start(t0); o.stop(t0 + 1.5); }); },
+  trumpet(){ if (!AC || muted) return; const o = spot(null, null, 1, .35); [[196,0],[262,.55]].forEach(([f,dl]) => { const t0 = AC.currentTime + dl, v = AC.createOscillator(), fl = AC.createBiquadFilter(), g = AC.createGain();
+    v.type = 'sawtooth'; v.frequency.value = f; fl.type = 'lowpass'; fl.frequency.value = 900; g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(.25, t0 + .12); g.gain.setValueAtTime(.25, t0 + .45); g.gain.exponentialRampToValueAtTime(.001, t0 + (dl ? 1.4 : .6));
+    v.connect(fl); fl.connect(g); g.connect(o.n); v.start(t0); v.stop(t0 + 1.5); }); },
   win(){ [392,494,587,784].forEach((f,i) => tone(f, f, .5, 'triangle', .18, i*.14)); },
   lose(){ [330,277,220].forEach((f,i) => tone(f, f*.97, .6, 'triangle', .16, i*.22)); }
 };
+/* ortam: savas ugultusu (uzaktan gelen bagirislar ve kalabalik), at nali, deniz, ruzgar. Her karede seviye guncellenir. */
+const AMB = {on:false};
+function ambStart(){
+  if (!AC || AMB.on) return; AMB.on = true;
+  const loop = (type, f, q) => { const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = NB; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0;
+    s.connect(fl); fl.connect(g); g.connect(master); const wg = AC.createGain(); wg.gain.value = .5; g.connect(wg); wg.connect(rvbIn); s.start(AC.currentTime, Math.random()); return {g, fl}; };
+  // kalabalik: gurultu, insan sesi formantlarindan gecince uzaktan bagiris gibi duyulur
+  AMB.crowd = [loop('bandpass', 720, 4), loop('bandpass', 1150, 5), loop('bandpass', 520, 3)];
+  AMB.wind = loop('lowpass', 380, .5); AMB.sea = loop('lowpass', 600, .6); AMB.t = 0; AMB.hoofT = 0;
+}
+function ambient(dt, fighting){
+  if (!AC || muted){ if (AMB.on) ambSet(0, 0, 0); return; }
+  ambStart(); AMB.t += dt;
+  const cp = cam.position; let melee = 0, gallop = 0, gx = 0, gz = 0;
+  for (const u of S.units){ if (!u.alive || u.s.fixed || u.hidden) continue; const d = Math.hypot(u.x - cp.x, u.z - cp.z); if (d > 90) continue;
+    const w = 1/(1 + Math.pow(d/18, 1.4)); if (u.at > 0 || (u.tgt && u.tgt.alive && Math.hypot(u.tgt.x - u.x, u.tgt.z - u.z) < 3)) melee += w;
+    if (u.s.mount && (u.mv || 0) > 2.5 && d < 40){ gallop += w; if (Math.random() < .3){ gx = u.x; gz = u.z; } } }
+  const c = fighting ? Math.min(1, melee/10) : 0;
+  ambSet(c, NAVAL ? .5 : 0, phase === 'menu' ? .15 : .25);
+  // dalgalanan kalabalik: formantlar ve seviye yavasca kayar (tek bir surekli ses gibi durmaz)
+  AMB.crowd.forEach((L, i) => L.fl.frequency.setTargetAtTime([720, 1150, 520][i]*(1 + .12*Math.sin(AMB.t*(.7 + i*.37) + i)), AC.currentTime, .3));
+  // dortnal: yakindaki kosan atlarin sayisina gore nal sesleri (sag/sol konumlu)
+  AMB.hoofT -= dt; if (gallop > .15 && AMB.hoofT <= 0){ AMB.hoofT = .09/Math.min(3, .5 + gallop); snd.hoof(gx + rv(-2, 2), gz + rv(-2, 2), .3 + Math.min(.4, gallop*.1)); }
+  // ara sira kalabaliktan ayri bir bagiris ya da ciglik
+  if (fighting && c > .15 && Math.random() < dt*c*2.2){ const near = S.units.filter(u => u.alive && !u.s.fixed && !u.s.ship && u.at > 0); if (near.length){ const u = pick(near); Math.random() < .6 ? snd.grunt(u) : snd.yell(u, rv(.5, .8)); } }
+  if (NAVAL && Math.random() < dt*.25){ const o = spot(null, null, 1, .4); if (o){ os(o, 'triangle', rv(110, 160), rv(80, 100), rv(.4, .7), .04, .2); nz(o, .5, 'bandpass', rv(300, 500), .05, 6); } }   // ahsap gicirtisi
+}
+function ambSet(crowd, sea, wind){
+  const t = AC.currentTime;
+  AMB.crowd.forEach((L, i) => L.g.gain.setTargetAtTime(crowd*[.09, .05, .07][i], t, .6));
+  AMB.sea.g.gain.setTargetAtTime(sea*.22*(1 + .4*Math.sin(AMB.t*.6)), t, .8); AMB.wind.g.gain.setTargetAtTime(wind*.05*(1 + .5*Math.sin(AMB.t*.23)), t, 1.2);
+}
 
 /* ---------- milli savas muzikleri ----------
    Her taraf kendi bandosunu calar: Osmanli mehter (davul, zil, zurna - Hicaz makaminda ozgun ezgi),
@@ -1571,7 +1770,7 @@ function bands(){
       const gy = u.s.ship ? 0 : hY(u.x, u.z), d = Math.hypot(u.x - cp.x, gy + 2 - cp.y, u.z - cp.z), w = u.s.support ? 1 : .65; if (d/w < best){ best = d/w; boost = w; } }
     const g = bandGain(i), on = best < 1e8;
     const vol = on ? Math.max(.035, Math.pow(Math.max(0, 1 - best/75), 1.6)) * boost : 0;
-    g.gain.setTargetAtTime(vol*.9, now, .15);
+    g.gain.setTargetAtTime(vol*.62, now, .15);
     if (!on) continue;
     const st = band[i]; if (st.next < now - .3) st.next = now + .05;
     while (st.next < now + .25){ bandStep(fam, st.step, st.next, g); st.step++; st.next += fam.st; }
@@ -1610,11 +1809,17 @@ S.fx.hit = (u, k, src) => {
     if (d > 0){ shake = Math.min(1.1, Math.max(shake, .28 + d*5 + (k === 'gulle' ? .5 : 0))); hurt = Math.min(1, hurt + .35 + d*4); kick = Math.min(.25, kick + .06 + d); buzz(k === 'gulle' ? [80,40,80] : 35); }
   }
   u.pop = .14; const y = u.type === 'fil' ? 2.6 : u.s.mount ? 1.8 : u.s.fixed ? .6 : 1.1;
-  if (k === 'kilic'){ emit(SP, u.x, y, u.z, 7, u.s.armor ? 0xfff2c0 : 0xffd27a, 4, 3, .35, 9); snd.clash(); }
-  else if (k === 'ok') emit(SP, u.x, y, u.z, 3, 0xffe0a0, 2, 2, .25, 8);
-  else if (k === 'kursun') emit(SP, u.x, y, u.z, 5, 0xffffff, 3, 2, .3, 8);
-  else if (k === 'kazik'){ emit(DU, u.x, .5, u.z, 4, 0x8a6a40, 2, 1, .6, 2); snd.clash(); }
+  const nat = (window.DATA.FACTIONS[S.fac[u.team]] || {}), shielded = nat.shield && (u.type === 'piyade' || u.type === 'mizrak' || u.type === 'kahraman');
+  if (k === 'kilic'){ emit(SP, u.x, y, u.z, 7, u.s.armor ? 0xfff2c0 : 0xffd27a, 4, 3, .35, 9);
+    if (u.s.ship) snd.hit(u.x, u.z, false); else { const r = Math.random(); if (shielded && r < .45) snd.clash(u.x, u.z, true); else if (u.s.armor || r < .7) snd.clash(u.x, u.z); else snd.hit(u.x, u.z, false); }
+    if (src && !src.s.ship && Math.random() < .3) snd.grunt(src);
+    if (!u.s.ship && !u.s.fixed && u.hp > 0 && Math.random() < .22) snd.pain(u); }
+  else if (k === 'ok'){ emit(SP, u.x, y, u.z, 3, 0xffe0a0, 2, 2, .25, 8); snd.arrowHit(u.x, u.z, u.s.armor || (shielded && Math.random() < .5)); }
+  else if (k === 'kursun'){ emit(SP, u.x, y, u.z, 5, 0xffffff, 3, 2, .3, 8); snd.hit(u.x, u.z, u.s.armor); }
+  else if (k === 'kazik'){ emit(DU, u.x, .5, u.z, 4, 0x8a6a40, 2, 1, .6, 2); snd.hit(u.x, u.z, false); if (Math.random() < .4) snd.neigh(u.x, u.z); }
   else if (k === 'gulle' && u.s.wall) emit(DU, u.x, 2, u.z, 10, 0xb3aa98, 4, 2, 1.2, 3);
+  else if (k === 'gulle' && u.s.ship){ const sc = u.T ? u.T.scale : 1;                    // gemiye isabet: kiymiklar ve duman
+    emit(SP, u.x, 1.2*sc, u.z, 12, 0x8a6a40, 4, 3.5, .9, 9); emit(DU, u.x, 1.4*sc, u.z, 8, 0x5a5450, 1.5, 1.2, 2.2, -.6); sb++; snd.clash(u.x, u.z, true); }
 };
 S.fx.die = (u, kp) => {
   if (u.team === 1 && !u.s.fixed && phase === 'fight' && !cur.free){ gold += Math.max(1, Math.round(UD[u.type].cost*.2)); rsvDirty = true; }   // ganimet: dusen dusmandan altin
@@ -1628,6 +1833,8 @@ S.fx.die = (u, kp) => {
   if (u.s.fixed){ emit(DU, u.x, .4, u.z, u.s.wall ? 30 : 8, u.s.wall ? 0xb3aa98 : 0x7a5a38, u.s.wall ? 5 : 2.5, 2, 1.4, 1); u.hidden = true; return; }
   emit(DU, u.x, .4, u.z, 6, 0x9a8466, 2.5, 1.2, .9, -.3); if (kp > 4) emit(SP, u.x, 1, u.z, 6, 0xffcf70, 5, 4, .4, 9);
   if (u.label) u.label.visible = false;
+  if (u.s.ship){ snd.boom(u.x, u.z); snd.splash(u.x, u.z); }
+  else if (u.type !== 'fil'){ if (Math.random() < (u.s.cmd ? 1 : .65)) snd.death(u); if (u.s.mount && Math.random() < .3) snd.neigh(u.x, u.z); }
 };
 S.fx.cmdfall = u => { buzz([60,40,60]); cineT = 1.4; fovK = 7; ann(t('battle.' + cur.id + '.cmd' + u.team), 'cf'); toast(t('ui.cmdFall', {name:t('battle.' + cur.id + '.cmd' + u.team)})); shake = Math.max(shake, .4); };
 S.fx.breach = () => { if (!breached){ breached = true; toast(t('ui.breach')); shake = Math.max(shake, .6); } };
@@ -1635,8 +1842,10 @@ S.fx.fled = u => { u.hidden = true; if (u.label) u.label.visible = false; };
 S.fx.rout = u => { routN++; emit(DU, u.x, .3, u.z, 3, 0xb8a27e, 2, .6, .6, -.2); };
 S.fx.rally = () => {};
 S.fx.fire = u => { const f = fireballs[fbi = (fbi + 1) % fireballs.length]; f.m.position.set(u.x, 1, u.z); f.t = .55; f.m.visible = true; flash.position.set(u.x, 3, u.z); flash.intensity = 5; emit(DU, u.x, 1, u.z, 20, 0x3a3530, 3, 4, 2.5, -.8); };
-S.fx.thud = u => { emit(DU, u.x, .2, u.z, 7, 0xa89070, 3, .6, .9, -.2); snd.thud(); };
-S.fx.charge = u => { shake = Math.max(shake, .25); if (u === ctlU) fovK = Math.min(8, fovK + 5); emit(DU, u.x, .3, u.z, 12, 0xa08868, 4, 1, 1, -.2); snd.clash(); };
+S.fx.thud = u => { emit(DU, u.x, .2, u.z, 7, 0xa89070, 3, .6, .9, -.2); snd.thud(u.x, u.z); };
+S.fx.charge = u => { shake = Math.max(shake, .25); if (u === ctlU) fovK = Math.min(8, fovK + 5);
+  if (u.s.ship){ emit(DU, u.x, .2, u.z, 22, 0xeef4f6, 4, 3, 1.1, 5); emit(SP, u.x, 1, u.z, 10, 0x8a6a40, 4, 3, .8, 9); snd.splash(u.x, u.z); } else emit(DU, u.x, .3, u.z, 12, 0xa08868, 4, 1, 1, -.2);
+  sb++; snd.hit(u.x, u.z, true); sb++; snd.clash(u.x, u.z); if (Math.random() < .5) snd.yell(u, .7); if (u.s.mount && Math.random() < .35) snd.neigh(u.x, u.z); };
 // yere vurus: devler, kahramanlar ve filler zemine iz birakir, sok dalgasi yayar
 const crackTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
   const g = x.createRadialGradient(64,64,4,64,64,62); g.addColorStop(0,'rgba(40,28,18,.85)'); g.addColorStop(.45,'rgba(60,44,28,.55)'); g.addColorStop(1,'rgba(60,44,28,0)'); x.fillStyle = g; x.fillRect(0,0,128,128);
@@ -1655,7 +1864,7 @@ function slam(x, z, size){
   emit(DU, x, .2, z, 14 + size*4, 0x9a8466, 3 + size, 1.4, 1.1, -.3); emit(DU, x, .1, z, 6, 0x6a5440, 1.2, 2.5, .8, 6);
   for (let i = 0; i < 6; i++) emit(SP, x + rr(-1, 1)*size, .2, z + rr(-1, 1)*size, 1, 0x5a4632, 2, 5, .9, 12);   // savrulan topraklar
   const d = Math.hypot(cam.position.x - x, cam.position.z - z); shake = Math.max(shake, Math.min(.9, size*.45*(1 - Math.min(1, d/60))));
-  snd.thud(); if (size > 1.2) snd.boom && snd.boom(); stopT = Math.max(stopT, .05*size); fovK = Math.min(6, fovK + size*1.5);
+  sb++; snd.thud(x, z); if (size > 1.2) snd.boom(x, z); stopT = Math.max(stopT, .05*size); fovK = Math.min(6, fovK + size*1.5);
 }
 function upSlam(dt){
   let n = 0; for (const c of crList){ if (!c || c.t <= 0) continue; c.t -= dt; const f = Math.min(1, c.t/4); _q.setFromAxisAngle(YAX, c.r); _m.compose(_t.set(c.x, c.y, c.z), _q, _s.set(c.s, 1, c.s*f + .001)); craters.setMatrixAt(n++, _m); }
@@ -1673,15 +1882,20 @@ S.fx.gun = (u, tg, ok) => {
   emit(DU, mx, 1.1, mz, 7, 0xe8e4dc, 1.4, .8, 1.8, -.6); emit(SP, mx, 1.1, mz, 5, 0xffc860, 3, 1, .12, 0);
   const ex = ok ? tg.x : tg.x + rr(-2,2), ez = ok ? tg.z : tg.z + rr(-2,2), tr = tracers[tri = (tri + 1) % tracers.length];
   const L = Math.hypot(ex - mx, ez - mz), ty = hY(mx, mz) + 1.1; tr.m.position.set((mx + ex)/2, ty, (mz + ez)/2); tr.m.scale.set(.04, .04, L);
-  tr.m.lookAt(ex, ty, ez); tr.m.visible = true; tr.t = .09; tr.m.material.opacity = .9; snd.gun();
+  tr.m.lookAt(ex, ty, ez); tr.m.visible = true; tr.t = .09; tr.m.material.opacity = .9; snd.gun(mx, mz);
 };
 S.fx.shoot = (p, u) => {
   if (p.kind === 'gulle'){
     p.m = new THREE.Mesh(GE.ball, mat(0x222222)); layer.add(p.m);
-    emit(DU, p.x, 1, p.z, 16, 0xdedad0, 2.5, 1.2, 2.2, -.5); emit(SP, p.x, 1, p.z, 10, 0xffb040, 5, 1.5, .2, 0); shake = Math.max(shake, .2); snd.fire();
+    if (u && u.s.ship){
+      // borda atisi: hedefe bakan bordadan iri beyaz barut dumani ve namlu alevi
+      const sc = u.T ? u.T.scale : 1, dx = p.vx || 0, dz = p.vz || 0, dl = Math.hypot(dx, dz) || 1, ox = u.x + dx/dl*1.1*sc, oz = u.z + dz/dl*1.1*sc;
+      emit(DU, ox, .9*sc, oz, 26, 0xf2eee6, 2.2, .7, 3.6, -.15); emit(SP, ox, .9*sc, oz, 8, 0xffc060, 4, .8, .15, 0);
+      shake = Math.max(shake, .12); snd.fire(ox, oz);
+    } else { emit(DU, p.x, 1, p.z, 16, 0xdedad0, 2.5, 1.2, 2.2, -.5); emit(SP, p.x, 1, p.z, 10, 0xffb040, 5, 1.5, .2, 0); shake = Math.max(shake, .2); snd.fire(p.x, p.z); }
   } else {
     let i = arFree.pop(); if (i == null && stuckQ.length) i = stuckQ.shift();
-    p.ai = i; snd.bow();
+    p.ai = i; snd.bow(p.x, p.z);
   }
 };
 S.fx.pend = (p, st) => {
@@ -1693,11 +1907,11 @@ S.fx.pend = (p, st) => {
 };
 S.fx.boom = (x, z) => {
   const gy = hY(x, z), f = fireballs[fbi = (fbi + 1) % fireballs.length];
-  if (NAVAL){ emit(DU, x, .3, z, 26, 0xe8f2f6, 5, 6, 1.4, 6); emit(SP, x, .3, z, 18, 0xffffff, 5, 8, .6, 12); shake = Math.max(shake, .35); snd.boom(); return; }
+  if (NAVAL){ emit(DU, x, .3, z, 26, 0xe8f2f6, 5, 6, 1.4, 6); emit(SP, x, .3, z, 18, 0xffffff, 5, 8, .6, 12); shake = Math.max(shake, .35); snd.splash(x, z); return; }
   f.m.position.set(x, gy + .6, z); f.t = .55; f.m.visible = true;
   flash.position.set(x, gy + 3, z); flash.intensity = 4;
   emit(DU, x, .5, z, 34, 0x7d6a50, 7, 2.5, 1.6, -.4); emit(DU, x, .8, z, 10, 0x3a3530, 3, 3, 2.2, -.8);
-  emit(SP, x, .6, z, 34, 0xffa030, 9, 7, .6, 10); shake = Math.max(shake, .75); snd.boom(); if (Math.hypot(x - cam.position.x, z - cam.position.z) < 30) buzz(40);
+  emit(SP, x, .6, z, 34, 0xffa030, 9, 7, .6, 10); shake = Math.max(shake, .75); snd.boom(x, z); if (Math.hypot(x - cam.position.x, z - cam.position.z) < 30) buzz(40);
 };
 
 /* ---------- kamera ---------- */
@@ -1708,7 +1922,7 @@ let camMode = 'free', folU = null, camYaw = 0, camInit = false, fireCd = 0;
 const CP = new THREE.Vector3(), CL = new THREE.Vector3(), _E = new THREE.Vector3(), _L = new THREE.Vector3();
 const ownCmd = () => S.units.find(u => u.team === 0 && u.s.cmd && u.alive) || S.units.filter(u => u.team === 0 && fighter(u) && !u.s.fixed && !u.s.support).sort((a, b) => b.hp - a.hp)[0];
 function povUnit(){ return camMode === 'cmd' ? ownCmd() : camMode === 'follow' ? folU : null; }
-let ctlU = null, ctlYaw = 0, ctlPitch = .3, aimN = 0, helmView = true;
+let ctlU = null, ctlYaw = 0, ctlPitch = .15, aimN = 0, helmView = false;
 const KEYS = {}, JOY = {x:0, y:0};
 const reskin = u => { if (u && u.T && u.alive && !u.s.ship){ detach(u); attach(u); } };
 function setCtl(u){
@@ -1747,28 +1961,29 @@ function povHud(u){
 function placeCam(rdt){
   const pu = povUnit(); if (!pu) povHud(null);
   if ((camMode === 'cmd' || camMode === 'follow') && (!pu || !pu.alive || pu.hidden)){ if (camMode === 'cmd') toast(t('ui.cmdDead')); setCam('free'); }
-  else if (pu && pu === ctlU){
-    const sc = pu.T ? pu.T.scale : 1, ship = pu.s.ship, gy = ship ? 0 : hY(pu.x, pu.z), fx = Math.sin(ctlYaw), fz = Math.cos(ctlYaw);
-    const back = (ship ? 10 : pu.s.cmd ? 9.5 : pu.s.mount ? 7.5 : 5.5)*sc, up = (ship ? 7 : pu.s.cmd ? 5.6 : pu.s.mount ? 4.3 : 3.2)*sc + ctlPitch*7;
-    if (ship && pu.T && pu.T.helm && helmView){
-      // dumen basindan bakis: dumen carki / yeke tam onunde, gemi ileriye bakar
-      const hm = pu.T.helm, sx = Math.sin(pu.face), sz = Math.cos(pu.face), lz = (hm.z - 1.6)*sc, ly = (hm.y + 1.35)*sc + Math.sin(performance.now()/900)*.06;
-      _E.set(pu.x + sx*lz, ly, pu.z + sz*lz); _L.set(pu.x + fx*30, ly - 3.4 - ctlPitch*6, pu.z + fz*30);
-    } else {
-    _E.set(pu.x - fx*back, gy + up, pu.z - fz*back); _L.set(pu.x + fx*10, gy + (ship ? 2 : 1.4)*sc, pu.z + fz*10); }
-    if (!camInit){ CP.copy(_E); CL.copy(_L); camInit = true; } else { CP.lerp(_E, .22); CL.lerp(_L, .25); }
-    bobT += (rdt || .016)*(pu.mv > 0 ? (pu.s.mount ? 9 : 7) : 0); const bw = pu.walk || 0;
-    cam.position.copy(CP); cam.position.y += Math.sin(bobT*2)*.09*bw*(pu.s.mount ? 1.6 : 1); cam.lookAt(CL);
-    camFeel(); povHud(pu);
-    $('fol').textContent = pu.s.cmd ? t('battle.' + cur.id + '.cmd' + pu.team) : uname(pu.type, S.fac[pu.team]) + ' - ' + fname(S.fac[pu.team]);
-    return;
-  }
   else if (pu){
-    const sc = pu.T ? pu.T.scale : 1, ship = pu.s.ship, gy = ship ? 0 : hY(pu.x, pu.z), yaw = pu.face + camYaw, fx = Math.sin(yaw), fz = Math.cos(yaw);
-    const fp = camMode === 'cmd' || ship, back = ship ? 3.2*sc : fp ? .45 : 6, up = ship ? 5.2*sc : fp ? (pu.s.mount ? 2.75 : 1.75)*sc : 3.4*sc;
-    _E.set(pu.x - fx*back, gy + up, pu.z - fz*back); _L.set(pu.x + fx*22, gy + up - (fp ? 1.6 : 3), pu.z + fz*22);
-    if (!camInit){ CP.copy(_E); CL.copy(_L); camInit = true; } else { CP.lerp(_E, .18); CL.lerp(_L, .18); }
-    cam.position.copy(CP); cam.lookAt(CL);
+    // omuz ustu kamera: karakter ekranin sol alt-ortasinda, orta nisan icin acik; gemide yuksekten takip
+    const ctl = pu === ctlU, yaw = ctl ? ctlYaw : pu.face + camYaw, pitch = ctl ? ctlPitch : .15;
+    const sc0 = pu.T ? pu.T.scale : 1, sc = sc0*VIS, ship = pu.s.ship, gy = ship ? 0 : hY(pu.x, pu.z);
+    const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -fz, rz = fx;
+    let back, up, side, ahead, look;
+    if (ship){ const L = pu.T && pu.T.helm ? pu.T.helm.L*sc0 : 10*sc0; back = 1.5*L + 6; up = .75*L + 5 + pitch*14; side = 0; ahead = 30; look = 1.5 - pitch*4; }
+    else if (pu.s.mount || pu.type === 'fil'){ const k = pu.type === 'fil' ? 1.6 : 1; back = 5.6*sc*k; up = (3.0 + pitch*4)*sc*k; side = .22*sc; ahead = 12; look = (.7 - pitch*2)*sc*k; }
+    else { back = 4.0*sc; up = (2.0 + pitch*3.5)*sc; side = .18*sc; ahead = 12; look = (.25 - pitch*2)*sc; }
+    if (ship && pu.T && pu.T.helm && helmView){
+      // dumen basindan bakis (istege bagli): yelkenlerin ustunden ileri
+      const hm = pu.T.helm, lz = (hm.z - 1.6)*sc0, ly = (hm.y + 1.35)*sc0 + 6;
+      _E.set(pu.x + fx*lz, ly, pu.z + fz*lz); _L.set(pu.x + fx*40, ly - 6 - pitch*8, pu.z + fz*40);
+    } else {
+      _E.set(pu.x - fx*back + rx*side, gy + up, pu.z - fz*back + rz*side);
+      _L.set(pu.x + fx*ahead + rx*side*.6, gy + look, pu.z + fz*ahead + rz*side*.6);
+    }
+    // kare hizindan bagimsiz yumusatma: dusuk fps'te de kamera geride kalmaz
+    const dt = rdt || .016, kp = 1 - Math.exp(-dt*(ctl ? 11 : 7)), kl = 1 - Math.exp(-dt*(ctl ? 14 : 8));
+    if (!camInit){ CP.copy(_E); CL.copy(_L); camInit = true; } else { CP.lerp(_E, kp); CL.lerp(_L, kl); }
+    if (!ship){ const gmin = hY(CP.x, CP.z) + .8; if (CP.y < gmin) CP.y = gmin; }   // tepede araziye girmez
+    bobT += dt*(pu.mv > 0 ? (pu.s.mount ? 9 : 7) : 0); const bw = ctl ? pu.walk || 0 : 0;
+    cam.position.copy(CP); cam.position.y += Math.sin(bobT*2)*.05*bw*(pu.s.mount ? 1.6 : 1); cam.lookAt(CL);
     camFeel(); povHud(pu);
     $('fol').textContent = pu.s.cmd ? t('battle.' + cur.id + '.cmd' + pu.team) : uname(pu.type, S.fac[pu.team]) + ' - ' + fname(S.fac[pu.team]);
     return;
@@ -1806,7 +2021,7 @@ function warCry(){
     if (o.team === u.team){ o.mor = Math.max(o.mor, 100) + 25; o.buff = 8; if (o.rout && o.mor > C('moraleRally')){ o.rout = false; ach('nara'); } }
     else if (d < R*.7) o.mor -= 18; }
   for (let i = 0; i < 24; i++){ const a = i/24*6.28; emit(DU, u.x + Math.cos(a)*R*.5, .4, u.z + Math.sin(a)*R*.5, 1, 0xd8c9a0, 3, .6, .7, -.2); }
-  emit(SP, u.x, 2.2, u.z, 14, 0xffe08a, 5, 3, .6, 6); shake = Math.max(shake, .35); buzz([40,30,90]); snd.trumpet(); toast(t('ui.cryDone'));
+  emit(SP, u.x, 2.2, u.z, 14, 0xffe08a, 5, 3, .6, 6); shake = Math.max(shake, .35); buzz([40,30,90]); snd.trumpet(); snd.cry(0, 12); toast(t('ui.cryDone'));
 }
 $('bCry').addEventListener('pointerdown', e => { e.preventDefault(); warCry(); });
 $('bFire').addEventListener('pointerdown', e => { e.preventDefault(); if (ctlU) S.input.act = true; else fire(); });
@@ -1858,7 +2073,7 @@ cv.addEventListener('pointermove', e => {
   const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
   if (tap) tap.m += Math.abs(dx) + Math.abs(dy);
   if (paint){ paintAt(e.clientX, e.clientY); return; }
-  if (PT.size === 1){ if (!tap || tap.m > 8){ if (ctlU){ ctlYaw -= dx*.007; ctlPitch = Math.max(-.15, Math.min(.6, ctlPitch + dy*.003)); } else if (camMode === 'cmd' || camMode === 'follow') camYaw -= dx*.006; else { O.th -= dx*.006; O.ph = Math.max(.3, Math.min(1.38, O.ph - dy*.005)); } } }
+  if (PT.size === 1){ if (!tap || tap.m > 8){ if (ctlU){ ctlYaw -= dx*.007; ctlPitch = Math.max(-.12, Math.min(.65, ctlPitch + dy*.003)); } else if (camMode === 'cmd' || camMode === 'follow') camYaw -= dx*.006; else { O.th -= dx*.006; O.ph = Math.max(.3, Math.min(1.38, O.ph - dy*.005)); } } }
   else if (PT.size === 2){
     const q = two(); O.r = Math.max(10, Math.min(110, O.r*pd/q.d)); pd = q.d;
     const k = O.r*.0022, mx = q.x - pm.x, my = q.y - pm.y; pm = q;
@@ -1917,7 +2132,7 @@ function load(b, placed){
   clearTemplates(); layer.clear(); arrowsReset();
   [SP, DU].forEach(P => { P.life.fill(0); P.pos.fill(-999); });
   teamColors(b);
-  scene.fog.color.setHex(b.env.sky); scene.fog.near = b.env.fog ? 30 : 90; scene.fog.far = b.env.fog ? 220 : 520; paintSky(b.env.sky);
+  scene.fog.color.setHex(b.env.sky); scene.fog.near = b.env.fog ? 30 : 90; scene.fog.far = b.env.fog ? 220 : 520; paintSky(b.env.sky); WSKY.value.setHex(b.env.sky).lerp(_c.setHex(0xffffff), .15);
   paintGround(b); buildDecor(b);
   if (b.walls) for (let x = b.walls.from; x <= b.walls.to + .01; x += b.walls.step) spawn('sur', 1, x, b.walls.z);
   for (const [ty,n,c,x,z] of b.enemy) form(1, ty, n, c, x, z);
@@ -2032,7 +2247,7 @@ function fight(){
   if (!fighting(1)){ toast(t('ui.needEnemy')); return; }
   snap = stack.map(b => b.map(q => ({...q}))); start = [total(0), total(1)];
   speed = 1; markSpeed(); slow = 1; routN = 0; S.order = ['auto','auto']; document.querySelectorAll('[data-o]').forEach(b => b.classList.toggle('on', b.dataset.o === 'auto')); setPhase('fight');
-  snd.trumpet(); ships = 0; rsvN = 0; mkN = 0;
+  snd.trumpet(); if (!cur.naval){ snd.cry(0, 9); setTimeout(() => snd.cry(1, 9), 650); } ships = 0; rsvN = 0; mkN = 0;
   hud(); renderRsv();
 }
 function finish(){
@@ -2243,6 +2458,11 @@ function drawUnits(dt, rdt, tm){
       if (T.ship && !dead){ let df = u.face - (u.pf == null ? u.face : u.pf); df = Math.atan2(Math.sin(df), Math.cos(df)); u.pf = u.face;
         u.helm = (u.helm || 0) + (Math.max(-1.5, Math.min(1.5, df/Math.max(rdt, .001))) - (u.helm || 0))*Math.min(1, rdt*3);
         if (u.mv > .3 && Math.random() < rdt*6*Q.part){ const L2 = T.helm ? T.helm.L*.5*T.scale : 2, sx = Math.sin(u.face), sz = Math.cos(u.face); emit(SP, u.x - sx*L2, .05, u.z - sz*L2, 2, 0xf4f8fa, 1.2, .4, .9, 2); emit(SP, u.x + sx*L2*1.1, .05, u.z + sz*L2*1.1, 1, 0xffffff, 1.5, .6, .5, 3); } }
+      // hasarli gemi: guverteden duman, agir hasarda alev; batarken kopuk
+      if (T.ship && !dead && u.hp < u.s.hp*.65){ const dm = 1 - u.hp/u.s.hp, sc = T.scale;
+        if (Math.random() < rdt*Q.part*dm*6) emit(DU, u.x + rr(-1.2, 1.2)*sc, 2.2*sc, u.z + rr(-1.2, 1.2)*sc, 1, 0x3e3a36, .5, 1.5, 2.8, -.9);
+        if (dm > .6 && Math.random() < rdt*Q.part*5) emit(SP, u.x + rr(-.8, .8)*sc, 1.5*sc, u.z + rr(-.8, .8)*sc, 1, Math.random() < .5 ? 0xff8a2a : 0xffc24a, .7, 1.8, .45, -1.5); }
+      if (T.ship && dead && (u.sink || 0) < 3 && Math.random() < rdt*Q.part*8) emit(DU, u.x + rr(-1.5, 1.5), .1, u.z + rr(-1.5, 1.5), 1, 0xeef4f6, 1.2, .5, 1.2, .5);
       if (T.ship){ if (dead) _e.set((u.sink || 0)*.1, 0, (u.sink || 0)*.22); else _e.set(Math.sin(tm*1.1 + u.ph*1.7)*.03, 0, Math.sin(tm*1.3 + u.ph)*.05 - (u.helm || 0)*.07); }
       else if (dead){ if (u.s.mount || u.type === 'top') _e.set(0, 0, -u.rx); else _e.set(u.rx, 0, 0); }
       else if (!fixed){ const w = u.walk || 0, mnt = u.s.mount;
@@ -2282,7 +2502,7 @@ function frame(now){
   const rdt = Math.min(clock.getDelta(), .05);
   // otomatik kalite: 2 sn boyunca ortalama 33 fps altindaysa bir kademe dusur
   if (!qual && phase !== 'menu'){ perfAcc += rdt; perfN++; if (perfAcc > 2){ const avg = perfAcc/perfN; perfAcc = 0; perfN = 0; if (avg > .03 && autoLevel > 1){ autoLevel--; applyQuality(); } } }
-  sb = Math.min(sb + rdt*40, 6);
+  sb = Math.min(sb + rdt*40, 6); vb = Math.min(vb + rdt*7, 3); ambient(rdt, phase === 'fight' || phase === 'slow');
   stopT -= rdt; cineT -= rdt;
   const dt = rdt*speed*slow*(stopT > 0 ? .06 : 1)*(cineT > 0 ? .3 : 1);
   if (fovK > .05 || cam.fov !== 50){ fovK *= Math.max(0, 1 - rdt*5); const f = 50 + fovK; if (Math.abs(cam.fov - f) > .01){ cam.fov = f; cam.updateProjectionMatrix(); } }
@@ -2348,5 +2568,5 @@ function frame(now){
   placeCam(rdt); sky.position.copy(cam.position); sunSpr.position.copy(SUND).multiplyScalar(560).add(cam.position); followSun(); R.render(scene, cam);
 }
 applyQuality(); resize(); setCam('free'); applyLang(); arrowsReset(); load(BID('malazgirt')); camReset(); setPhase('menu'); requestAnimationFrame(frame);
-window.__ts = {scene, decor, layer, S, R, O, step, fighting, total, load:b => load(b), BATTLES, TPL, BID, setCam, setPhase, fight:() => fight(), H, spawn, form, UD, get phase(){ return phase; }, finish:() => finish()};
+window.__ts = {camReset:() => camReset(), follow(u){ folU = u; setCam('follow'); }, get ctlU(){ return ctlU; }, cam, audio:{snd, init:audioInit, ctx:() => AC, reset(){ AC = null; AMB.on = false; }, budget(){ vb = 10; sb = 10; }}, scene, decor, layer, S, R, O, step, fighting, total, load:b => load(b), BATTLES, TPL, BID, setCam, setPhase, fight:() => fight(), H, spawn, form, UD, get phase(){ return phase; }, finish:() => finish()};
 }

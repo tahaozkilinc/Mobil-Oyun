@@ -90,8 +90,21 @@ Test modu: `web/config.js` icinde `testUnlockAll: 1` butun premium savaslari aca
 - **Kalite**: `QL` 1-3; ortalama 33 fps altinda otomatik dusurur. Dusuk kalitede yuvarlak parcalar
   kutuya doner (`LOWG`). iPhone'da (`IOS`) orta kaliteyle ve en fazla 1.5 piksel yogunluguyla baslar;
   WebGL baglami kaybolursa en dusuk kaliteyle kendini yeniden yukler.
-- **Ses**: WebAudio ile sentez; milli bandolar `MUS` (mehter, turkic, viking, fife, taiko, gong ...),
-  kameraya yakinliga gore ses seviyesi.
+- **Ses**: WebAudio ile sentez (dosya yok). `spot(x,z)` her sesi kameraya gore sag/sol ve uzakliga gore
+  kisar/bogar; uretilmis acik alan yankisi (`impulse`) ve kompresor. Silahlar `snd.clash` (metal: uyumsuz
+  kismi sesler; `wood` kalkan), `hit`, `bow`, `arrowHit`, `gun`, `fire`, `boom`, `splash`, `hoof`, `neigh`.
+  Insan sesi `voice()`: formant sentezi (testere + nefes gurultusu -> 3 bant filtre, unluler `VOW`, gurultuden
+  rastgele titreme). `snd.grunt/pain/death/yell`, `snd.cry(takim, n)` kameraya yakin askerlerden koro.
+  `ambient()` her karede kalabalik ugultusu, dortnal, deniz ve ruzgar. Butce: `sb` (efekt), `vb` (ses).
+  Milli bandolar `MUS` (mehter, turkic, viking, fife, taiko, gong ...), kameraya yakinliga gore.
+- **POV**: `placeCam` omuz ustu kamera (piyade, atli, fil, gemide yuksek takip), kare hizindan bagimsiz
+  yumusatma, araziye girmez. Yonetirken (`body.ctl`) alt panel tek satira iner. Komutan yonetilirken
+  sancaktarlar kanatlara acilir (SIM, yalnizca `c.ctl` iken).
+- **Deniz**: `hullGeo()` kesitlerden orulmus govde (sivri pruva, kic aynasi, sheer, tumblehome), kose
+  renkleriyle boya (`hullFor`: su alti, hat gemisinde sari top bantlari, tahta siralari; `bake` geometrinin
+  kendi `color` ozelligini kullanir). `sailGeo()` sismis kare ve latin yelken. Su: `water` malzemesinde
+  dalga egimi + gunes parlamasi + gokyuzu yansimasi (`WSKY`, `FLAGT`). Borda dumani, isabette kiymik,
+  hasarli gemide duman ve alev, batarken kopuk.
 - **Oynanis**: POV kamerasi (gemide dumen basindan bakis), can/moral gostergesi, darbe sarsintisi,
   vurus aninda kisa donma, cift/uclu oldurme anonsu, savas narasi (F), yedek kuvvet ve ganimet altini,
   dusman yedekleri, rutbe, 14 nisan, gunun savasi, yere vurus izleri (devler, kahramanlar, filler).
