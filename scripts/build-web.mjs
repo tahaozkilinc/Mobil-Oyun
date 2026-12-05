@@ -22,7 +22,7 @@ const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'));
 
 // tarayici hedefi: Android WebView 89+ ve iOS 15+ (Capacitor 8 alt siniri)
 const TARGET = ['es2020', 'chrome89', 'safari15'];
-const SCRIPTS = ['boot.js', 'config.js', 'data.js', 'strings.js', 'store.js', 'game.js'];
+const SCRIPTS = ['boot.js', 'config.js', 'data.js', 'strings.js', 'models.js', 'store.js', 'game.js'];
 const COPY = ['vendor/three.min.js'];
 
 function fail(msg){ console.error('HATA: ' + msg); process.exit(1); }

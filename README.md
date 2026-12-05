@@ -4,6 +4,7 @@ Tarihin ve efsanelerin büyük savaşlarını telefonda yeniden kur: ordunu yerl
 istersen bir askeri ya da komutanı kendin yönet. 45 savaş, 9 çağ, Türkçe ve İngilizce.
 
 - Oyun: `web/` (JavaScript + three.js), mobil paket: Capacitor 8 (Android + iOS)
+- Asker, at ve fil modelleri Blender'da üretilir: `npm run models` (`tools/blender/models.py`, Python bpy gerekir)
 - Ayrıntılı rehber (kurulum, güvenlik, mağaza yayını): `docs/Tarih_Savaslari_Mobil_Yayin_Rehberi.pdf`
 
 ## Hızlı başlangıç

@@ -4,6 +4,7 @@ Ise baslamadan once oku: @docs/HANDOFF.md
 
 ## Kisa ozet
 - Oyun: `web/` (JavaScript + three.js r128, derleme adimi yok). Mobil kopru: `bridge/native.js`.
+- Birlik govdeleri (insan, at, fil): `tools/blender/models.py` -> `web/models.js` (`npm run models`, bpy gerekir). models.js elle duzenlenmez.
 - Paket: `npm run build` -> `dist/` (yayin: testUnlockAll=0, kucultulmus). `npx cap sync` dist'i android/ ve ios/'a kopyalar.
 - Test: `npm test` (denge, guvenlik denetimi, 45 savas duman testi, kopru testi). CI: `.github/workflows/mobil.yml`.
 

@@ -28,6 +28,7 @@
     "version:bump": "node scripts/bump-version.mjs",
     "test:native": "node tools/native-sim.mjs",
     "privacy:page": "node scripts/make-privacy-page.mjs",
+    "models": "python3 tools/blender/models.py",
     "shots": "node scripts/build-web.mjs && node tools/store-shots.mjs",
     "shots:en": "node scripts/build-web.mjs && node tools/store-shots.mjs --lang en"
   },

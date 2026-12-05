@@ -46,12 +46,14 @@ Test modu: `web/config.js` icinde `testUnlockAll: 1` butun premium savaslari aca
 | web/config.js | Ayar degerleri `{value,min,max,step}` |
 | web/data.js | `window.DATA = {UNITS, FACTIONS, ERAS, BATTLES}`. Metin yok, sadece veri |
 | web/strings.js | `window.STRINGS = {tr, en}`. Iki dil anahtar sayisi esit tutulmali (gizlilik metni dahil) |
+| web/models.js | Blender'da uretilen birlik govdeleri `window.MODELS` (uc kalite: H/M/L). Elle duzenlenmez, `npm run models` uretir |
 | web/store.js | Kayit (localStorage + mobilde Preferences kopyasi), Seref, urunler, satin alma katmani |
 | web/game.js | Oyunun tamami (asagida). Mobil kancalar: `window.TSGame = {back, pause, resume, refresh}` |
 | web/fonts/ | Cinzel ve Inter (SIL OFL), Turkce harfler dahil |
 | bridge/native.js | Capacitor koprusu: kalici kayit, titresim, geri tusu, arka plan, RevenueCat magaza |
 | scripts/ | build-web.mjs, verify-release.mjs, serve.mjs, make-icons.mjs, make-privacy-page.mjs, bump-version.mjs |
 | tools/ | balance.js, smoke.mjs, native-sim.mjs, store-shots.mjs, armies.json |
+| tools/blender/models.py | Insan, at, fil govdelerini Blender metaball + Decimate ile kurar, web/models.js yazar |
 | android/, ios/ | Capacitor 8 yerel projeleri (guvenlik ayarlari elle sertlestirildi, bkz. rehber PDF) |
 | assets/ | Simge ve acilis ekrani kaynaklari (kodla cizilir: npm run assets) |
 | .github/workflows/mobil.yml | Her push'ta test + Android APK/AAB + iOS derlemesi |
@@ -78,9 +80,20 @@ Test modu: `web/config.js` icinde `testUnlockAll: 1` butun premium savaslari aca
   (kubbeli, kenarli, umbolu), kolda one-sola donuk. At: tek parca govde `hbarrel`, kasli bacak `hleg`, tirnak
   `hoof`, uzun yuz, ince yele, dokulen kuyruk. Orta kalitede ayni bicimlerin seyrek kopyalari (`MED`, `SEGK=.6`),
   dusuk kalitede kutu + kucuk yuz ayrintilari cizilmez.
+- **Blender govdeleri (Aralik 2026, telefon icin)**: `tools/blender/models.py` bas (goz cukuru, elmacik, burun,
+  kulak, dudak, boyun tek parca), gozler, kaslar, sac, sakal, biyik, govde, harmani, kol, el, but, baldir, cizme;
+  at govdesi (bas, boyun, kulak tek parca), kentaur govdesi, yele, kuyruk, yular, on/arka bacak, toynak; fil govdesi,
+  bacagi ve sirt ortusunu metaball'la kurar. Her parca uc kaliteye inilir (H/M/L, Decimate ayrintiya ucgen
+  birakir), ortam golgesi isin izleyerek kose rengine yazilir, golgeleme yogun agdan aktarilan normallerle
+  yumusak kalir. Kose rengi parca rengiyle carpilir (`geo.userData.tint`), bu yuzden tek model butun milletlere
+  uyar. game.js'te cozucu `MD`, parcalar `GB` (statik) ve `GE.torso/uarm/farm/thigh/calf` (eski olcekle ayni
+  normalize edilmis). Orta kalite `MED`, dusuk kalite `LOWM` ile ayni parcanin seyrek kopyasina gecer. Yeni
+  govde eskisinden az ucgenlidir; cizim cagrisi sayisi degismez. models.js yoksa eski kod modelleri calisir.
+  Kalkan, silah, baslik, kiyafet katlari ve gemiler hala game.js'teki kod modelleridir.
 - **Isik**: ACES ton esleme (`toneMappingExposure` 1.08); yuksek kalitede gercek gunes golgesi (`applyShadows`,
   golge kutusu kameranin baktigi alani izler: `followSun`). Ayak altinda yumusak temas golgesi + ince takim halkasi.
-  Ucgen olcumu (Istanbul, 229 birlik): yuksek ~840 bin, orta ~585 bin, dusuk ~337 bin.
+  Ucgen olcumu (Istanbul, 229 birlik, Blender govdeleriyle): yuksek ~790 bin, orta ~510 bin, dusuk ~280 bin
+  (eski kod modelleriyle 840 / 582 / 337 bin; cizim cagrisi her ikisinde 116).
 - **Cizim**: `template()` her tur+takim+varyant icin parcalari hareketli pivotlara gore birlestirir
   (`bake`, vertex rengi + ortam golgesi) ve her parca icin bir `InstancedMesh` olusturur.
   `drawUnits()` her karede matrisleri CPU'da hesaplar (yurume, kol sallama, beden egilmesi,
@@ -150,7 +163,8 @@ Gerekli: Node 20+ (Playwright devDependency olarak gelir; ilk kez `npx playwrigh
   iPhone icin Mac + Xcode ya da TestFlight gerekir.
 - iPhone'daki Claude uygulamasinda gorulen "An iOS update may fix this" mesaji uygulamanin kendi
   sinirlarindandi; yerel iOS uygulamasinda bellek siniri daha genis. Hafif iPhone modu korunuyor.
-- Modeller kodla uretilen primitiflerden; ileride glTF modellere gecis dusunulebilir.
+- Insan, at ve fil govdeleri Blender'da uretilir (web/models.js); kalkan, silah, baslik ve gemiler hala kod
+  primitifleri. Govde degisikligi icin game.js degil `tools/blender/models.py` duzenlenir, sonra `npm run models`.
 - `design/Tarih_Savaslari_Satin_Alma_Plani.pdf` 27 savasa gore yazildi; Asya, Turk, Kuzey paketleri ve 45 savas icin guncellenmeli.
 
 ## 8. Siradaki adimlar
