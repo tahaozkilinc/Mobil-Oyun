@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<!-- PROTOTYPE - NOT FOR PRODUCTION -->
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1b1510">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Tarih Savaşları</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+/* VOICE: epik ama oyuncakli, kisa ve heyecanli
+   IDEA: masa ustu savas maketi; askerler boyali kucuk figurler, her ordunun kendi sancagi
+   PICTURE: tam ekran 3D savas alani, arayuz kenarlarda ince bantlar
+   COLOUR and TYPE: koyu bronz paneller, altin vurgu, kirmizi savas dugmesi; Cinzel basliklar + Inter
+   LAYOUT: ust bant bilgi, alt bant birlik secimi; dikey telefona gore */
+:root{color-scheme:dark;--pan:rgba(24,18,12,.84);--ink:#f4ead6;--mut:#c9b894;--gold:#e8b84a;--red:#c8372a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;-webkit-touch-callout:none;touch-action:manipulation;overscroll-behavior:none;background:#1b1510;color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:var(--ink);background:rgba(255,240,210,.08);border:1px solid rgba(232,184,74,.35);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button.on{background:rgba(232,184,74,.22);border-color:var(--gold)}
+button:disabled{opacity:.45;cursor:default}
+.go{background:var(--red);border-color:#ff7a5c;font-weight:800}
+.hide{display:none!important}
+#top{position:fixed;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;background:linear-gradient(var(--pan),rgba(24,18,12,0))}
+#tName{flex:1;font:700 16px/1.15 Cinzel,serif;text-shadow:0 1px 3px #000}
+#tName small{display:block;font:400 13px Inter,sans-serif;color:var(--mut)}
+#gold{font-weight:800;color:var(--gold);white-space:nowrap;text-shadow:0 1px 3px #000}
+#bars{position:fixed;top:calc(env(safe-area-inset-top) + 62px);left:10px;right:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bar{position:relative;height:30px;border-radius:8px;background:rgba(0,0,0,.5);overflow:hidden;border:1px solid rgba(255,255,255,.15)}
+.bar i{position:absolute;inset:0 auto 0 0;transition:width .25s;opacity:.9}
+.bar.e i{left:auto;right:0}
+.bar span{position:relative;display:flex;align-items:center;gap:6px;height:100%;padding:0 6px;font:600 13px Inter;text-shadow:0 1px 2px #000;white-space:nowrap;overflow:hidden}
+.bar.e span{flex-direction:row-reverse}
+.bar img{height:18px;border-radius:2px;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+.dock{position:fixed;left:0;right:0;bottom:0;padding:10px 10px calc(env(safe-area-inset-bottom) + 10px);background:linear-gradient(rgba(24,18,12,0),var(--pan) 28%)}
+#hint{margin:0 0 8px;padding:6px 10px;font-size:12.5px;line-height:1.35;color:#e9dfc6;background:rgba(20,16,10,.72);border-radius:10px;transition:opacity .6s}
+#hint.off{opacity:0;pointer-events:none}
+#pal{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}
+#pal button{flex:none;width:124px;min-height:88px;padding:8px;text-align:left;display:flex;flex-direction:column;gap:2px;scroll-snap-align:start;background:rgba(20,15,10,.78)}
+#pal button b{font-size:15px;line-height:1.2}
+#pal button span{color:var(--gold);font-size:13px;font-weight:600}
+#pal button small{font-size:13px;color:var(--mut);line-height:1.25}
+#pal button.on{background:rgba(110,80,30,.88);border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+#pal button.no{opacity:.45}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.row button{flex:1 1 auto}
+.row .go{flex:2 1 120px}
+#ann{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%) scale(.6);font:900 34px Georgia,serif;color:#ffe2a0;text-shadow:0 3px 0 #5a2a0a,0 0 18px rgba(0,0,0,.7);pointer-events:none;opacity:0;z-index:8;white-space:nowrap;letter-spacing:1px}
+#ann.v{animation:annv 1.5s ease-out forwards}#ann.cf{color:#ff8a6a}#ann.ac,#ann.rk{color:#ffd85a;font-size:26px}
+@keyframes annv{0%{opacity:0;transform:translate(-50%,-50%) scale(1.8)}12%{opacity:1;transform:translate(-50%,-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-62%) scale(1)}}
+#rsv{display:flex;gap:6px;overflow-x:auto;margin:0 0 6px;padding-bottom:2px;grid-column:1/-1;scrollbar-width:none}
+#rsv button{flex:0 0 auto;min-height:40px;padding:4px 10px;font-size:12px;line-height:1.15;background:rgba(40,30,16,.92);border:1px solid #c8a050}
+#rsv button small{display:block;color:#ffd56a;font-weight:700}#rsv button.no{opacity:.45}
+.achb{display:block;width:100%;margin:10px 0 0;padding:10px;border-radius:12px;background:rgba(60,44,20,.85);border:1px solid rgba(232,184,74,.5);font-weight:700}
+.bt.daily{border:2px solid #e8b84a;background:linear-gradient(90deg,rgba(90,60,14,.95),rgba(40,28,14,.92))}
+.rank{margin:6px 0 10px}.xpb{display:block;height:8px;border-radius:4px;background:rgba(0,0,0,.4);margin-top:6px;overflow:hidden}.xpb i{display:block;height:100%;background:#e8b84a}
+.ach{padding:8px 10px;border-radius:10px;margin:6px 0;background:rgba(0,0,0,.3);opacity:.55}.ach.on{opacity:1;border:1px solid #e8b84a}.ach p{margin:2px 0 0;font-size:12px;opacity:.8}.ach.on b:before{content:'+ ';color:#e8b84a}
+#toast{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);background:rgba(0,0,0,.8);padding:10px 16px;border-radius:10px;font-weight:600;pointer-events:none;opacity:0;transition:opacity .25s;text-align:center;max-width:86vw;z-index:9}
+#toast.v{opacity:1}
+#menu{position:fixed;inset:0;overflow-y:auto;padding:calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 24px);background:linear-gradient(rgba(20,14,8,.35),rgba(20,14,8,.9) 40%)}
+#menu .in{max-width:680px;margin:0 auto}
+.mtop{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-bottom:14px;flex-wrap:wrap}
+.mtop .honor{margin-right:auto;font-weight:800;color:var(--gold)}
+.seg{display:flex;border:1px solid rgba(232,184,74,.35);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-width:48px}
+h1{font:900 clamp(34px,9vw,52px)/1.05 Cinzel,serif;margin:0;text-shadow:0 3px 12px rgba(0,0,0,.6);text-wrap:balance}
+.sub{color:var(--mut);margin:8px 0 18px;font-size:17px}
+#list{display:grid;gap:10px}
+.bt{display:grid;grid-template-columns:92px 1fr;gap:12px;text-align:left;padding:12px;min-height:0;background:rgba(30,22,14,.88);border-radius:14px}
+.bt .y{font:700 15px/1.2 Cinzel,serif;color:var(--gold);display:flex;flex-direction:column;gap:6px}
+.bt .y small{font:600 13px Inter;color:var(--mut)}
+.fl{display:flex;gap:4px}.fl img{width:40px;height:25px;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
+.bt b{font:700 19px/1.2 Cinzel,serif;display:block}
+.bt .sd{font-size:13px;color:var(--mut);display:block;margin:2px 0 4px}
+.bt p{margin:0;font-size:14px;line-height:1.4}
+.bt .lk{display:block;margin-top:6px;font-size:13px;font-weight:600;color:#e9a36a}
+.bt.locked{opacity:.62}
+.st{display:inline-flex;gap:2px;vertical-align:middle}
+.st i{width:13px;height:13px;background:rgba(255,255,255,.18);clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+.st i.f{background:var(--gold)}
+.era{font:700 22px/1.1 Cinzel,serif;margin:18px 0 0;color:var(--gold)}.era small{display:block;font:400 14px Inter,sans-serif;color:var(--mut);margin-top:4px}
+.pt{display:inline-block;margin:4px 6px 0 0;padding:1px 8px;border-radius:999px;font:700 12px/1.6 Inter;background:var(--gold);color:#2a1c0c}.pt.big{background:#c8372a;color:#fff}
+.erab{display:grid;grid-template-columns:1fr auto;gap:2px 10px;width:100%;text-align:left;padding:14px;margin-top:10px;background:rgba(30,22,14,.9);border-radius:14px;align-items:center}
+.erab b{font:700 21px/1.1 Cinzel,serif;color:var(--gold)}.erab small{grid-column:1;font-size:14px;color:var(--mut)}
+.erab .pg{grid-row:1/3;grid-column:2;font-weight:700;font-size:14px;color:var(--ink);text-align:right}.erab .pg i{display:block;font-style:normal;font-size:22px;line-height:1;color:var(--gold)}
+.erab.open{border-color:var(--gold);background:rgba(70,50,20,.92)}
+.elist{display:grid;gap:10px;margin:10px 0 4px 10px;padding-left:10px;border-left:2px solid rgba(232,184,74,.4)}
+.sts{display:grid;grid-template-columns:auto 1fr;gap:2px 6px;align-items:center;margin-top:4px}
+.sts em{font-style:normal;font-size:13px;color:var(--mut);line-height:1.1}.sts i{height:5px;border-radius:3px;background:rgba(255,255,255,.14);position:relative;overflow:hidden}
+.sts i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--gold)}
+#hurt{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:1;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(170,10,0,.55) 80%,rgba(120,0,0,.85) 100%)}
+#php{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 132px);width:min(62vw,280px);pointer-events:none;z-index:5}
+#php .pb{position:relative;height:16px;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.35);border-radius:8px;overflow:hidden}
+#php .pb i{position:absolute;left:0;top:0;bottom:0;width:100%;background:#4caf50;transition:width .15s}
+#php .pb b{position:absolute;inset:0;text-align:center;font-size:11px;line-height:15px;font-weight:700;color:#fff;text-shadow:0 1px 2px #000}
+#php .pm{margin-top:3px;height:5px;background:rgba(0,0,0,.55);border-radius:3px;overflow:hidden}
+#php .pm i{display:block;height:100%;width:100%;background:#7fb2ff;transition:width .3s}
+#aim.hm{border-color:#fff;transform:scale(1.25);transition:transform .05s;animation:hmk .25s}
+#aim.hk{border-color:#ff5a3c;animation:hkk .4s}
+@keyframes hmk{0%{box-shadow:0 0 0 3px rgba(255,255,255,.9)}100%{box-shadow:0 0 0 1px rgba(0,0,0,.4)}}
+@keyframes hkk{0%{transform:scale(1.6);box-shadow:0 0 0 4px rgba(255,90,60,.9)}100%{transform:scale(1);box-shadow:0 0 0 1px rgba(0,0,0,.4)}}
+#phpK{display:block;text-align:center;margin-top:4px;font-size:12px;font-weight:800;color:#ffe2a0;text-shadow:0 1px 2px #000}
+#phpK.pop{animation:kpop .35s}
+@keyframes kpop{0%{transform:scale(1.5)}100%{transform:scale(1)}}
+#bCry{position:fixed;right:110px;bottom:calc(env(safe-area-inset-bottom) + 190px);width:64px;height:64px;border-radius:50%;background:conic-gradient(#d9a62a var(--p,100%),#5a4a2a 0);border:3px solid #ffe2a0;font-weight:800;font-size:12px;color:#2a1a08;box-shadow:0 4px 12px rgba(0,0,0,.5);z-index:6}
+#bCry.cd{opacity:.75;color:#f2e6c8}
+#aim{position:fixed;left:50%;top:44%;width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid rgba(255,255,255,.85);border-radius:50%;pointer-events:none;box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+#aim::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;background:#fff;border-radius:50%}
+#bFire{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom) + 96px);width:84px;height:84px;border-radius:50%;background:var(--red);border:3px solid #ffcf9a;font-weight:800;font-size:16px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+#bFire.cd{opacity:.5}
+#joy{position:fixed;left:18px;bottom:calc(env(safe-area-inset-bottom) + 150px);width:124px;height:124px;border-radius:50%;background:rgba(0,0,0,.28);border:2px solid rgba(255,255,255,.35);touch-action:none}
+#joy i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,240,210,.75);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.ord button{min-height:38px;font-size:14px}
+/* POV (asker yonetme): alt panel tek ince satira iner, savas alani acik kalir */
+body.ctl .fh,body.ctl #rsv,body.ctl #fig [data-s],body.ctl #bRe{display:none!important}
+body.ctl #fig{display:flex;gap:6px;align-items:stretch;padding:6px 10px calc(env(safe-area-inset-bottom) + 6px);background:linear-gradient(rgba(24,18,12,0),var(--pan) 45%)}
+body.ctl #fig .row{margin:0;flex-wrap:nowrap;gap:6px}body.ctl #fig .row.ord{flex:3 1 0}body.ctl #fig .row:not(.ord){flex:1.2 1 0}
+body.ctl #fig .row button{min-height:38px;padding:0 6px;font-size:13px}
+body.ctl #bFire{bottom:calc(env(safe-area-inset-bottom) + 64px)}
+body.ctl #joy{bottom:calc(env(safe-area-inset-bottom) + 60px)}
+body.ctl #bCry{bottom:calc(env(safe-area-inset-bottom) + 158px);right:30px}
+body.ctl #aim{top:40%}
+#fol{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 100px);transform:translateX(-50%);background:rgba(0,0,0,.6);padding:4px 12px;border-radius:999px;font-weight:600;font-size:14px;pointer-events:none;white-space:nowrap}
+.fh{margin:0 0 6px;font-size:13px;color:var(--mut);text-shadow:0 1px 2px #000}
+#pal button{min-height:120px}
+.how{color:var(--mut);font-size:14px;margin-top:18px}
+.modal{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.5);z-index:5}
+.card{width:min(480px,100%);background:rgba(28,20,13,.97);border:1px solid rgba(232,184,74,.4);border-radius:16px;padding:20px;max-height:90vh;overflow-y:auto}
+.card h2{font:900 40px/1.05 Cinzel,serif;margin:0;color:var(--gold)}
+.card h2.l{color:#e26b5c}
+.card h3{font:700 24px/1.1 Cinzel,serif;margin:0 0 8px}
+#rS{font-weight:600;margin:8px 0 6px}
+#rW{margin:0 0 12px;color:var(--gold);font-weight:700;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.note{font-size:14px;color:var(--mut);border-top:1px solid rgba(255,255,255,.12);padding-top:12px}
+.col{flex-direction:column}.col button,.col .go{flex:none;min-height:48px}
+.pr{border-top:1px solid rgba(255,255,255,.12);padding:12px 0;display:grid;gap:6px}
+.pr b{font-size:16px}.pr p{margin:0;font-size:14px;color:var(--mut)}
+.pr .row{margin-top:2px}
+.tag{font-size:13px;color:var(--gold)}
+
+/* yatay telefon: arayuz kenarlara yayilir, savas alani ortada genis kalir */
+@media (orientation:landscape) and (max-height:520px){
+  #bCry{bottom:calc(env(safe-area-inset-bottom) + 84px);right:calc(max(18px, env(safe-area-inset-right)) + 96px)}
+  #top{padding:calc(env(safe-area-inset-top) + 4px) max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left))}
+  #tName{font-size:15px}#tName small{display:none}
+  #bars{top:calc(env(safe-area-inset-top) + 50px);left:auto;right:max(10px, env(safe-area-inset-right));width:min(420px, 46vw)}
+  .bar{height:26px}
+  .dock{padding:6px max(10px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 6px) max(10px, env(safe-area-inset-left))}
+  #dep{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:8px;align-items:end}
+  #hint,.fh{display:none}
+  #pal button{min-height:0;width:112px;padding:6px}#pal button small{display:none}
+  #dep .row,#fig .row{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  #dep .row button,#fig .row button{min-height:40px;font-size:14px}#dep .row .go{grid-column:1/3}
+  #fig{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px;background:linear-gradient(rgba(24,18,12,0),var(--pan) 40%)}
+  #fig .row:not(.ord){grid-template-columns:repeat(5, minmax(0,1fr))}
+  #joy,body.ctl #joy{bottom:calc(env(safe-area-inset-bottom) + 70px);left:max(18px, env(safe-area-inset-left))}
+  #bFire,body.ctl #bFire{bottom:calc(env(safe-area-inset-bottom) + 76px);right:max(18px, env(safe-area-inset-right))}
+  body.ctl #fig{grid-template-columns:1fr;left:32%;right:32%}body.ctl #fig .row:not(.ord) [data-s]{display:none}body.ctl #fig .row:not(.ord){grid-template-columns:1fr 1fr}
+  #fig .row.ord{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .card{max-height:94vh;padding:14px}
+  #intro .card{width:min(720px,100%)}
+}
+#err{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
+button.link{background:none;border:0;min-height:44px;padding:0 4px;color:var(--mut);text-decoration:underline;font-size:14px}
+#pText p{margin:0 0 10px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="top" class="hide">
+  <button id="bMenu"></button>
+  <div id="tName"></div>
+  <div id="gold"></div>
+  <button id="bMute"></button>
+</div>
+<div id="bars" class="hide">
+  <div class="bar"><i id="barA"></i><span id="cntA"></span></div>
+  <div class="bar e"><i id="barB"></i><span id="cntB"></span></div>
+</div>
+
+<div id="dep" class="dock hide">
+  <p id="hint"></p>
+  <div id="pal"></div>
+  <div class="row">
+    <button id="bMode"></button>
+    <button id="bUndo"></button>
+    <button id="bClear"></button>
+    <button id="bTeam" class="hide"></button>
+    <button id="bGo" class="go"></button>
+  </div>
+</div>
+
+<div id="fig" class="dock hide">
+  <p class="fh" data-t="ui.followHint"></p>
+  <div id="rsv" class="hide"></div>
+  <div class="row ord">
+    <button data-o="hold" data-t="ui.oHold"></button>
+    <button data-o="auto" data-t="ui.oCharge" class="on"></button>
+    <button data-o="rally" data-t="ui.oRally"></button>
+  </div>
+  <div class="row">
+    <button data-s="0.3" data-t="ui.slow"></button>
+    <button data-s="1">1x</button>
+    <button data-s="2">2x</button>
+    <button id="bCam"></button>
+    <button id="bRe" data-t="ui.restart"></button>
+  </div>
+</div>
+<div id="aim" class="hide"></div>
+<button id="bFire" class="hide">ATEŞ</button>
+<button id="bCry" class="hide" data-i18n="ui.cry">NARA</button>
+<div id="joy" class="hide"><i></i></div>
+<div id="fol" class="hide"></div>
+<div id="hurt"></div>
+<div id="ann"></div>
+<div id="php" class="hide"><div class="pb"><i id="phpF"></i><b id="phpN"></b></div><div class="pm"><i id="phpM"></i></div><b id="phpK"></b></div>
+</div>
+
+<div id="menu">
+  <div class="in">
+    <div class="mtop">
+      <span class="honor" id="mHonor"></span>
+      <div class="seg" role="group" aria-label="Language"><button data-lang="tr">TR</button><button data-lang="en">EN</button></div>
+      <button id="bQual"></button>
+      <button id="bStore" data-t="ui.store"></button>
+    </div>
+    <button id="bAch" class="achb"></button>
+    <h1 data-t="ui.title"></h1>
+    <p class="sub" data-t="ui.subtitle"></p>
+    <div id="list"></div>
+    <p class="how"><span data-t="ui.how"></span> <span data-t="ui.legend"></span> <span data-t="ui.flags"></span></p>
+    <p class="how"><button id="bPriv" class="link" data-t="ui.privacy"></button></p>
+  </div>
+</div>
+
+<div id="res" class="modal hide">
+  <div class="card">
+    <h2 id="rT"></h2>
+    <p id="rS"></p>
+    <p id="rW"></p>
+    <div class="note" id="rN"></div>
+    <div class="row col">
+      <button id="rNext" class="go" data-t="ui.next"></button>
+      <button id="rSame" data-t="ui.again"></button>
+      <button id="rEdit" data-t="ui.edit"></button>
+      <button id="rMenu" data-t="ui.choose"></button>
+    </div>
+  </div>
+</div>
+
+<div id="achm" class="modal hide">
+  <div class="card">
+    <h3 data-t="ui.achTitle"></h3>
+    <div id="aRank" class="rank"></div>
+    <div id="aList"></div>
+    <div class="row col"><button id="aClose" data-t="ui.close"></button></div>
+  </div>
+</div>
+
+<div id="privm" class="modal hide">
+  <div class="card">
+    <h3 data-t="privacy.title"></h3>
+    <div id="pText" class="note" style="border:0;padding:0"></div>
+    <div class="row col"><button id="pClose" data-t="ui.close"></button></div>
+  </div>
+</div>
+
+<div id="shop" class="modal hide">
+  <div class="card">
+    <h3 data-t="ui.store"></h3>
+    <p class="tag" id="sHonor"></p>
+    <p class="note" data-t="store.intro" style="border:0;padding:0"></p>
+    <p class="tag" id="sTest" data-t="store.test"></p>
+    <div id="sList"></div>
+    <div class="row col">
+      <button id="sRestore" data-t="store.restore"></button>
+      <button id="sClose" data-t="ui.close"></button>
+    </div>
+  </div>
+</div>
+
+<div id="intro" class="modal hide">
+  <div class="card">
+    <p class="tag" id="iYear"></p>
+    <h3 id="iName"></h3>
+    <div class="fl" id="iFlags"></div>
+    <p class="tag" data-t="ui.where" style="margin:14px 0 2px"></p>
+    <p id="iGeo" style="margin:0"></p>
+    <p class="tag" data-t="ui.commanders" style="margin:12px 0 2px"></p>
+    <p id="iCmd" style="margin:0"></p>
+    <p class="note" id="iTip" style="margin-top:12px"></p>
+    <p class="note" data-t="ui.holdHint" style="border:0;padding-top:0"></p>
+    <div class="row col"><button id="iGo" class="go" data-t="ui.start"></button></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script src="strings.js"></script>
+<script src="models.js"></script>
+<script src="boot.js"></script>
+</body>
+</html>

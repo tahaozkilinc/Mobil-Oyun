@@ -1,0 +1,53 @@
+{
+  "name": "tarih-savaslari",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tarih Savaslari - mobil 3D tarihi savas oyunu (Android + iOS, Capacitor)",
+  "license": "UNLICENSED",
+  "tsApp": {
+    "appId": "com.tahaozkilinc.tarihsavaslari",
+    "versionCode": 1
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build-web.mjs --release",
+    "build:debug": "node scripts/build-web.mjs",
+    "serve": "node scripts/serve.mjs",
+    "dev": "node scripts/build-web.mjs && node scripts/serve.mjs",
+    "sync": "node scripts/build-web.mjs --release && cap sync",
+    "sync:debug": "node scripts/build-web.mjs && cap sync",
+    "android": "node scripts/build-web.mjs --release && cap sync android && cap open android",
+    "ios": "node scripts/build-web.mjs --release && cap sync ios && cap open ios",
+    "assets": "node scripts/make-icons.mjs && capacitor-assets generate --android --ios --iconBackgroundColor '#1b1510' --iconBackgroundColorDark '#1b1510' --splashBackgroundColor '#1b1510' --splashBackgroundColorDark '#1b1510'",
+    "verify": "node scripts/verify-release.mjs",
+    "test": "node tools/balance.js && node scripts/build-web.mjs --release && node scripts/verify-release.mjs && node tools/smoke.mjs && node tools/native-sim.mjs",
+    "test:smoke": "node tools/smoke.mjs",
+    "test:balance": "node tools/balance.js",
+    "version:bump": "node scripts/bump-version.mjs",
+    "test:native": "node tools/native-sim.mjs",
+    "privacy:page": "node scripts/make-privacy-page.mjs",
+    "models": "python3 tools/blender/models.py",
+    "shots": "node scripts/build-web.mjs && node tools/store-shots.mjs",
+    "shots:en": "node scripts/build-web.mjs && node tools/store-shots.mjs --lang en"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.2",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.6.2",
+    "@capacitor/haptics": "8.0.2",
+    "@capacitor/ios": "8.6.2",
+    "@capacitor/preferences": "8.0.1",
+    "@capacitor/splash-screen": "8.0.2",
+    "@revenuecat/purchases-capacitor": "14.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "4.0.0",
+    "@capacitor/cli": "8.6.2",
+    "@fontsource/cinzel": "5.3.0",
+    "@fontsource/inter": "5.3.0",
+    "esbuild": "0.28.2",
+    "playwright": "1.63.0"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "appId": "com.tahaozkilinc.tarihsavaslari",
+  "appName": "Tarih Savaşları",
+  "webDir": "dist",
+  "loggingBehavior": "debug",
+  "backgroundColor": "#1b1510",
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost",
+    "cleartext": false,
+    "allowNavigation": []
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": false,
+    "backgroundColor": "#1b1510",
+    "minWebViewVersion": 89
+  },
+  "ios": {
+    "scheme": "capacitor",
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "allowsLinkPreview": false,
+    "preferredContentMode": "mobile",
+    "backgroundColor": "#1b1510"
+  },
+  "plugins": {
+    "SystemBars": {
+      "hidden": true,
+      "style": "DARK",
+      "insetsHandling": "css"
+    },
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "launchShowDuration": 0,
+      "backgroundColor": "#1b1510",
+      "showSpinner": false,
+      "androidScaleType": "CENTER_CROP",
+      "splashFullScreen": true,
+      "splashImmersive": true
+    },
+    "CapacitorHttp": {
+      "enabled": false
+    },
+    "CapacitorCookies": {
+      "enabled": false
+    }
+  }
+}

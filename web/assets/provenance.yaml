@@ -1,0 +1,10 @@
+# Where each file in assets/ and vendor/ came from.
+- path: vendor/three.min.js
+  origin: licensed
+  tool: "npm i three@0.128.0, build/three.min.js copied as is"
+  source: {vendor: "three.js authors", product: "three.js r128", url: "https://www.npmjs.com/package/three/v/0.128.0"}
+  licence: {id: MIT}
+  date: 2026-11-27
+  ships: true
+# Figures, flags, sounds and effects are drawn in code (game.js): no image or audio files.
+# Flags are representative designs made for the game, not exact historical reproductions.
