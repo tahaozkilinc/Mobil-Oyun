@@ -1,0 +1,154 @@
+import { intersectionArea } from './boolean';
+import type { Bounds } from './bounds';
+import { boundsHeight, boundsOverlap, boundsWidth } from './bounds';
+import type { Shape } from './shape';
+import { placeShape, rotateShapeQuarter, shapeArea, shapeBounds, shapeCentroid, translateShape } from './shape';
+import type { QuarterTurns, Vec2 } from './vec';
+import { add, sub, vec } from './vec';
+
+export const PERFECT_FIT = 0.98;
+export const GOOD_FIT = 0.9;
+/** A piece this close is flown to the slot to show the player how near they were, then returned. */
+export const NEAR_MISS_FIT = 0.72;
+
+export type FitGrade = 'perfect' | 'good' | 'miss';
+
+export function gradeFit(score: number): FitGrade | null {
+  if (score >= PERFECT_FIT) return 'perfect';
+  if (score >= GOOD_FIT) return 'good';
+  if (score >= NEAR_MISS_FIT) return 'miss';
+  return null;
+}
+
+export interface FitTarget {
+  readonly id: string;
+  readonly shape: Shape;
+  readonly area: number;
+  readonly bounds: Bounds;
+  readonly centroid: Vec2;
+  readonly rotations: readonly QuarterTurns[];
+}
+
+export function makeFitTarget(id: string, shape: Shape, rotations: readonly QuarterTurns[]): FitTarget {
+  return {
+    id,
+    shape,
+    area: shapeArea(shape),
+    bounds: shapeBounds(shape),
+    centroid: shapeCentroid(shape),
+    rotations,
+  };
+}
+
+export interface FitScore {
+  /** Share of the slot covered by the piece (the measure from the design brief). */
+  readonly coverage: number;
+  /** Share of the piece that lands inside the slot; stops an uncut slab matching every slot. */
+  readonly precision: number;
+  readonly score: number;
+}
+
+export interface Placement extends FitScore {
+  readonly targetId: string;
+  readonly turns: QuarterTurns;
+  /** Translation applied after rotating the piece about its local origin. */
+  readonly offset: Vec2;
+}
+
+const REFINE_STEPS = [1 / 32, 1 / 64, 1 / 128, 1 / 512];
+const REFINE_DIRECTIONS: readonly Vec2[] = [vec(1, 0), vec(-1, 0), vec(0, 1), vec(0, -1)];
+const MAX_REFINE_ITERATIONS_PER_STEP = 6;
+const DIMENSION_RATIO_FLOOR = 0.6;
+
+export function scorePlacement(pieceArea: number, placed: Shape, target: FitTarget): FitScore {
+  const placedBounds = shapeBounds(placed);
+  if (!boundsOverlap(placedBounds, target.bounds)) return { coverage: 0, precision: 0, score: 0 };
+  const overlap = intersectionArea(placed, target.shape);
+  const coverage = Math.min(1, overlap / target.area);
+  const precision = Math.min(1, overlap / pieceArea);
+  return { coverage, precision, score: Math.min(coverage, precision) };
+}
+
+function dimensionsCompatible(piece: Bounds, target: Bounds, turns: QuarterTurns): boolean {
+  const pw = turns % 2 === 0 ? boundsWidth(piece) : boundsHeight(piece);
+  const ph = turns % 2 === 0 ? boundsHeight(piece) : boundsWidth(piece);
+  const tw = boundsWidth(target);
+  const th = boundsHeight(target);
+  const ratio = (a: number, b: number): number => (a === 0 || b === 0 ? 0 : Math.min(a, b) / Math.max(a, b));
+  return ratio(pw, tw) >= DIMENSION_RATIO_FLOOR && ratio(ph, th) >= DIMENSION_RATIO_FLOOR;
+}
+
+function candidateOffsets(rotated: Shape, target: FitTarget): Vec2[] {
+  const rb = shapeBounds(rotated);
+  const tb = target.bounds;
+  const rc = shapeCentroid(rotated);
+  return [
+    vec(tb.minX - rb.minX, tb.minY - rb.minY),
+    vec(tb.maxX - rb.maxX, tb.maxY - rb.maxY),
+    vec(tb.minX - rb.minX, tb.maxY - rb.maxY),
+    vec(tb.maxX - rb.maxX, tb.minY - rb.minY),
+    sub(target.centroid, rc),
+  ];
+}
+
+interface Candidate {
+  offset: Vec2;
+  fit: FitScore;
+}
+
+function refine(pieceArea: number, rotated: Shape, target: FitTarget, start: Candidate): Candidate {
+  let best = start;
+  for (const step of REFINE_STEPS) {
+    for (let iteration = 0; iteration < MAX_REFINE_ITERATIONS_PER_STEP; iteration++) {
+      let improved = false;
+      for (const dir of REFINE_DIRECTIONS) {
+        const offset = add(best.offset, vec(dir.x * step, dir.y * step));
+        const fit = scorePlacement(pieceArea, translateShape(rotated, offset), target);
+        if (fit.score > best.fit.score + 1e-9) {
+          best = { offset, fit };
+          improved = true;
+        }
+      }
+      if (!improved) break;
+    }
+  }
+  return best;
+}
+
+/** Best placement of the piece on one target over the target's allowed rotations. */
+export function fitPieceToTarget(piece: Shape, target: FitTarget, pieceArea = shapeArea(piece)): Placement | null {
+  const areaRatio = Math.min(pieceArea, target.area) / Math.max(pieceArea, target.area);
+  if (areaRatio < NEAR_MISS_FIT) return null;
+  const pieceBounds = shapeBounds(piece);
+  let best: Placement | null = null;
+  for (const turns of target.rotations) {
+    if (!dimensionsCompatible(pieceBounds, target.bounds, turns)) continue;
+    const rotated = rotateShapeQuarter(piece, turns);
+    let top: Candidate | null = null;
+    for (const offset of candidateOffsets(rotated, target)) {
+      const fit = scorePlacement(pieceArea, translateShape(rotated, offset), target);
+      if (!top || fit.score > top.fit.score) top = { offset, fit };
+    }
+    if (!top || top.fit.score < NEAR_MISS_FIT - 0.15) continue;
+    if (top.fit.score < 1 - 1e-9) top = refine(pieceArea, rotated, target, top);
+    if (!best || top.fit.score > best.score) {
+      best = { targetId: target.id, turns, offset: top.offset, ...top.fit };
+    }
+    if (best.score >= 1 - 1e-9) break;
+  }
+  return best;
+}
+
+/** Finds the best target for the piece; ties prefer the target listed first. */
+export function findBestPlacement(piece: Shape, targets: readonly FitTarget[]): Placement | null {
+  const pieceArea = shapeArea(piece);
+  let best: Placement | null = null;
+  for (const target of targets) {
+    const placement = fitPieceToTarget(piece, target, pieceArea);
+    if (placement && (!best || placement.score > best.score + 1e-9)) best = placement;
+  }
+  return best;
+}
+
+export const placedShape = (piece: Shape, placement: Placement): Shape =>
+  placeShape(piece, placement.turns, placement.offset);
