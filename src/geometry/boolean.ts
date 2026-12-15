@@ -30,10 +30,7 @@ function fromMultiPolygon(multi: MultiPolygon): Shape[] {
   for (const poly of multi) {
     const [outer, ...holes] = poly;
     if (!outer || outer.length < 4) continue;
-    const shape = makeShape(
-      fromRing(outer),
-      holes.filter((h) => h.length >= 4).map(fromRing),
-    );
+    const shape = makeShape(fromRing(outer), holes.filter((h) => h.length >= 4).map(fromRing));
     if (shape.outer.length >= 3 && shapeArea(shape) > 0) shapes.push(shape);
   }
   return shapes;

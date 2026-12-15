@@ -18,7 +18,7 @@ describe('straight gesture', () => {
   });
 
   it('locks a nearly horizontal line and snaps it to the nearest ruler tick', () => {
-    const cut = interpretStraight(unitSquare(), vec(-0.2, 0.37), vec(1.2, 0.40), normal)!;
+    const cut = interpretStraight(unitSquare(), vec(-0.2, 0.37), vec(1.2, 0.4), normal)!;
     expect(cut.angleDeg).toBe(0);
     expect(cut.path.points[0].y).toBe(0.375);
     expect(cut.path.points[1].y).toBe(0.375);
@@ -108,7 +108,13 @@ describe('loop gesture', () => {
   });
 
   it('turns a rough square loop into a snapped polygon hole', () => {
-    const stroke = samplePolyline([vec(0.26, 0.24), vec(0.74, 0.26), vec(0.76, 0.74), vec(0.24, 0.76), vec(0.27, 0.27)]);
+    const stroke = samplePolyline([
+      vec(0.26, 0.24),
+      vec(0.74, 0.26),
+      vec(0.76, 0.74),
+      vec(0.24, 0.76),
+      vec(0.27, 0.27),
+    ]);
     const cut = interpretLoop(unitSquare(), stroke, normal)!;
     expect(cut.path.points).toHaveLength(4);
     const out = cutShape(unitSquare(), cut.path)!;

@@ -33,7 +33,13 @@ function cornerOf(samples: readonly Vec2[]): Vec2 | null {
 }
 
 /** Walks from the corner along a direction to the piece edge, optionally snapping to a ruler tick. */
-function legEnd(shape: Shape, corner: Vec2, dir: Vec2, lockDirection: boolean, assist: AssistSettings): Vec2 | null {
+function legEnd(
+  shape: Shape,
+  corner: Vec2,
+  dir: Vec2,
+  lockDirection: boolean,
+  assist: AssistSettings,
+): Vec2 | null {
   const hit = firstRayHit(corner, dir, [shape.outer, ...shape.holes]);
   if (!hit) return null;
   if (lockDirection || assist.tickSnapRadius <= 0) return hit.point;
@@ -42,13 +48,20 @@ function legEnd(shape: Shape, corner: Vec2, dir: Vec2, lockDirection: boolean, a
 }
 
 /** L-shaped stop cut with one corner inside the piece (wet saw). Falls back to a straight cut. */
-export function interpretNotch(shape: Shape, samples: readonly Vec2[], assist: AssistSettings): InterpretedCut | null {
+export function interpretNotch(
+  shape: Shape,
+  samples: readonly Vec2[],
+  assist: AssistSettings,
+): InterpretedCut | null {
   if (samples.length < 2) return null;
   const start = samples[0];
   const end = samples[samples.length - 1];
   const rawCorner = cornerOf(samples);
   if (!rawCorner) return interpretStraight(shape, start, end, assist);
-  if (distance(start, rawCorner) < MIN_GESTURE_LENGTH / 2 || distance(end, rawCorner) < MIN_GESTURE_LENGTH / 2) {
+  if (
+    distance(start, rawCorner) < MIN_GESTURE_LENGTH / 2 ||
+    distance(end, rawCorner) < MIN_GESTURE_LENGTH / 2
+  ) {
     return interpretStraight(shape, start, end, assist);
   }
 
@@ -76,4 +89,3 @@ export function interpretNotch(shape: Shape, samples: readonly Vec2[], assist: A
     snapped: backSnap.snapped || forwardSnap.snapped || corner !== rawCorner,
   };
 }
-

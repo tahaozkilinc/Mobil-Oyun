@@ -33,7 +33,8 @@ export const perp = (a: Vec2): Vec2 => vec(-a.y, a.x);
 
 export const angleOf = (a: Vec2): number => Math.atan2(a.y, a.x);
 
-export const fromAngle = (radians: number, len = 1): Vec2 => vec(Math.cos(radians) * len, Math.sin(radians) * len);
+export const fromAngle = (radians: number, len = 1): Vec2 =>
+  vec(Math.cos(radians) * len, Math.sin(radians) * len);
 
 export function normalize(a: Vec2): Vec2 {
   const len = length(a);

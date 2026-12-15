@@ -28,7 +28,9 @@ function hasCorners(samples: readonly Vec2[]): boolean {
 export const isClosedStroke = (samples: readonly Vec2[]): boolean => {
   if (samples.length < 6) return false;
   const length = polylineLength(samples);
-  return length >= MIN_LOOP_LENGTH && distance(samples[0], samples[samples.length - 1]) <= length * CLOSE_RATIO;
+  return (
+    length >= MIN_LOOP_LENGTH && distance(samples[0], samples[samples.length - 1]) <= length * CLOSE_RATIO
+  );
 };
 
 function snapRadius(radius: number, radii: readonly number[], tolerance: number): number {
@@ -45,8 +47,10 @@ export function interpretLoop(
   if (!isClosedStroke(samples)) return null;
   const fit = hasCorners(samples) ? null : fitCircle(samples);
   if (fit && fit.radius >= MIN_HOLE_RADIUS && fit.rmsError <= fit.radius * CIRCULAR_RELATIVE_ERROR) {
-    const center = assist.gridSnapRadius > 0 ? snapToGrid(fit.center, assist.gridSnapRadius).point : fit.center;
-    const radius = assist.radiusTolerance > 0 ? snapRadius(fit.radius, holeRadii, assist.radiusTolerance) : fit.radius;
+    const center =
+      assist.gridSnapRadius > 0 ? snapToGrid(fit.center, assist.gridSnapRadius).point : fit.center;
+    const radius =
+      assist.radiusTolerance > 0 ? snapRadius(fit.radius, holeRadii, assist.radiusTolerance) : fit.radius;
     const ring = circleRing({ center, radius });
     return {
       kind: 'loop',
@@ -60,7 +64,9 @@ export function interpretLoop(
   const simplified = simplifyPolyline([...samples, samples[0]], POLYGON_SIMPLIFY_EPSILON).slice(0, -1);
   if (simplified.length < 3 || simplified.length > MAX_POLYGON_VERTICES) return null;
   const vertices =
-    assist.gridSnapRadius > 0 ? simplified.map((p) => snapToGrid(p, assist.gridSnapRadius * 1.5).point) : simplified;
+    assist.gridSnapRadius > 0
+      ? simplified.map((p) => snapToGrid(p, assist.gridSnapRadius * 1.5).point)
+      : simplified;
   return {
     kind: 'loop',
     path: { kind: 'closed', points: vertices },

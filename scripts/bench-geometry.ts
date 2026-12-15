@@ -25,5 +25,7 @@ const half = cutShape(rectShape(0, 0, 1, 1), { kind: 'open', points: [vec(0, 0.5
 if (!half) throw new Error('benchmark setup failed');
 const piece = half.pieces[0];
 
-time('straight cut', () => cutShape(rectShape(0, 0, 1, 1), { kind: 'open', points: [vec(0, 0.3), vec(1, 0.7)] }));
+time('straight cut', () =>
+  cutShape(rectShape(0, 0, 1, 1), { kind: 'open', points: [vec(0, 0.3), vec(1, 0.7)] }),
+);
 time('placement search over 18 slots', () => findBestPlacement(piece, [...rectTargets, ...arcTargets]));

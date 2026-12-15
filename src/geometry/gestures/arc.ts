@@ -1,5 +1,6 @@
 import type { Circle } from '../circle';
 import { accumulatedSweep, fitCircle, sampleArc } from '../circle';
+import { ARC_SEGMENTS_PER_TURN } from '../constants';
 import { polylineLength } from '../rdp';
 import type { Shape } from '../shape';
 import { pointInShape } from '../shape';
@@ -19,6 +20,7 @@ const MAX_SWEEP = Math.PI * 1.25;
 const EXTENSION_STEP = Math.PI / 90;
 const MAX_EXTENSION = Math.PI / 2;
 const MIN_SAMPLES = 5;
+const ARC_GRID_ANGLE = (Math.PI * 2) / ARC_SEGMENTS_PER_TURN;
 
 /** Centres and radii that would produce a piece matching an open slot, in piece coordinates. */
 export interface ArcMagnet {
@@ -28,7 +30,12 @@ export interface ArcMagnet {
 
 export const EMPTY_ARC_MAGNET: ArcMagnet = { circles: [], radii: [] };
 
-function lockCircle(fit: Circle, samples: readonly Vec2[], magnet: ArcMagnet, assist: AssistSettings): Circle {
+function lockCircle(
+  fit: Circle,
+  samples: readonly Vec2[],
+  magnet: ArcMagnet,
+  assist: AssistSettings,
+): Circle {
   if (assist.magnetRadius > 0) {
     let best: Circle | null = null;
     let bestDistance = assist.magnetRadius;
@@ -70,12 +77,35 @@ function extendToEdges(shape: Shape, circle: Circle, start: number, sweep: numbe
   const dir = Math.sign(sweep);
   let s = start;
   let e = start + sweep;
-  for (let grown = 0; grown < MAX_EXTENSION && pointInShape(pointAt(circle, s), shape); grown += EXTENSION_STEP) {
+  for (
+    let grown = 0;
+    grown < MAX_EXTENSION && pointInShape(pointAt(circle, s), shape);
+    grown += EXTENSION_STEP
+  ) {
     s -= dir * EXTENSION_STEP;
   }
-  for (let grown = 0; grown < MAX_EXTENSION && pointInShape(pointAt(circle, e), shape); grown += EXTENSION_STEP) {
+  for (
+    let grown = 0;
+    grown < MAX_EXTENSION && pointInShape(pointAt(circle, e), shape);
+    grown += EXTENSION_STEP
+  ) {
     e += dir * EXTENSION_STEP;
   }
+  return [s, e - s];
+}
+
+/** Pushes both ends outwards onto the shared angular grid so every vertex matches the room's arcs. */
+function alignToAngularGrid(start: number, sweep: number): [number, number] {
+  const dir = Math.sign(sweep);
+  const end = start + sweep;
+  const s =
+    dir > 0
+      ? Math.floor(start / ARC_GRID_ANGLE) * ARC_GRID_ANGLE
+      : Math.ceil(start / ARC_GRID_ANGLE) * ARC_GRID_ANGLE;
+  const e =
+    dir > 0
+      ? Math.ceil(end / ARC_GRID_ANGLE) * ARC_GRID_ANGLE
+      : Math.floor(end / ARC_GRID_ANGLE) * ARC_GRID_ANGLE;
   return [s, e - s];
 }
 
@@ -97,7 +127,8 @@ export function interpretArc(
   const circle = lockCircle(fit, samples, magnet, assist);
   const sweep = accumulatedSweep(samples, circle.center);
   if (Math.abs(sweep) > MAX_SWEEP || Math.abs(sweep) < 1e-3) return null;
-  const [start, fullSweep] = extendToEdges(shape, circle, angleAt(circle, first), sweep);
+  const [rawStart, rawSweep] = extendToEdges(shape, circle, angleAt(circle, first), sweep);
+  const [start, fullSweep] = alignToAngularGrid(rawStart, rawSweep);
   const points = sampleArc(circle, start, fullSweep);
   const visible = points.filter((p) => pointInShape(p, shape));
   return {

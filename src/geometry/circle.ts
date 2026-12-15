@@ -89,7 +89,8 @@ export function sampleArc(circle: Circle, start: number, sweep: number): Vec2[] 
 
 export function circleRing(circle: Circle, segments = ARC_SEGMENTS_PER_TURN): Ring {
   const ring: Vec2[] = [];
-  for (let i = 0; i < segments; i++) ring.push(add(circle.center, fromAngle((i / segments) * TWO_PI, circle.radius)));
+  for (let i = 0; i < segments; i++)
+    ring.push(add(circle.center, fromAngle((i / segments) * TWO_PI, circle.radius)));
   return ring;
 }
 

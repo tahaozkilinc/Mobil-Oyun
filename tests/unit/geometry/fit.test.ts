@@ -35,7 +35,9 @@ describe('fit', () => {
   it('does not accept mirror images as perfect', () => {
     const l = poly([0, 0], [1, 0], [1, 0.25], [0.25, 0.25], [0.25, 1], [0, 1]);
     const mirrored = poly([0, 0], [1, 0], [1, 1], [0.75, 1], [0.75, 0.25], [0, 0.25]);
-    const p = findBestPlacement(l, [makeFitTarget('s', translateShape(mirrored, vec(3, 3)), ALL_QUARTER_TURNS)]);
+    const p = findBestPlacement(l, [
+      makeFitTarget('s', translateShape(mirrored, vec(3, 3)), ALL_QUARTER_TURNS),
+    ]);
     expect(p!.score).toBeCloseTo(1, 6);
     const zShape = poly([0, 0], [0.5, 0], [0.5, 0.5], [1, 0.5], [1, 1], [0.5, 1], [0.5, 0.75], [0, 0.75]);
     const zMirror = poly([0.5, 0], [1, 0], [1, 0.75], [0.5, 0.75], [0.5, 1], [0, 1], [0, 0.5], [0.5, 0.5]);
@@ -56,7 +58,9 @@ describe('fit', () => {
   });
 
   it('does not let an uncut slab match a smaller slot', () => {
-    const p = findBestPlacement(unitSquare(), [makeFitTarget('s', rectShape(0, 0, 1, 0.5), ALL_QUARTER_TURNS)]);
+    const p = findBestPlacement(unitSquare(), [
+      makeFitTarget('s', rectShape(0, 0, 1, 0.5), ALL_QUARTER_TURNS),
+    ]);
     expect(p === null || p.score < 0.6).toBe(true);
   });
 

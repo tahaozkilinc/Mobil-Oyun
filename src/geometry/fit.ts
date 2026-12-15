@@ -2,7 +2,14 @@ import { intersectionArea } from './boolean';
 import type { Bounds } from './bounds';
 import { boundsHeight, boundsOverlap, boundsWidth } from './bounds';
 import type { Shape } from './shape';
-import { placeShape, rotateShapeQuarter, shapeArea, shapeBounds, shapeCentroid, translateShape } from './shape';
+import {
+  placeShape,
+  rotateShapeQuarter,
+  shapeArea,
+  shapeBounds,
+  shapeCentroid,
+  translateShape,
+} from './shape';
 import type { QuarterTurns, Vec2 } from './vec';
 import { add, sub, vec } from './vec';
 
@@ -116,7 +123,11 @@ function refine(pieceArea: number, rotated: Shape, target: FitTarget, start: Can
 }
 
 /** Best placement of the piece on one target over the target's allowed rotations. */
-export function fitPieceToTarget(piece: Shape, target: FitTarget, pieceArea = shapeArea(piece)): Placement | null {
+export function fitPieceToTarget(
+  piece: Shape,
+  target: FitTarget,
+  pieceArea = shapeArea(piece),
+): Placement | null {
   const areaRatio = Math.min(pieceArea, target.area) / Math.max(pieceArea, target.area);
   if (areaRatio < NEAR_MISS_FIT) return null;
   const pieceBounds = shapeBounds(piece);

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { cleanRing, isCounterClockwise, pointInRing, ringCentroid, signedArea } from '../../../src/geometry/ring';
+import {
+  cleanRing,
+  isCounterClockwise,
+  pointInRing,
+  ringCentroid,
+  signedArea,
+} from '../../../src/geometry/ring';
 import { makeShape, pointInShape, shapeArea, shapeCentroid } from '../../../src/geometry/shape';
 import { vec } from '../../../src/geometry/vec';
 
@@ -26,7 +32,9 @@ describe('ring', () => {
   });
 
   it('accounts for holes in the shape centroid', () => {
-    const shape = makeShape(ccwSquare, [[vec(1, 0), vec(2, 0), vec(2, 2), vec(1, 2)].map((p) => vec(p.x - 0.0, p.y))]);
+    const shape = makeShape(ccwSquare, [
+      [vec(1, 0), vec(2, 0), vec(2, 2), vec(1, 2)].map((p) => vec(p.x - 0.0, p.y)),
+    ]);
     expect(shapeCentroid(shape).x).toBeCloseTo(0.5, 9);
   });
 

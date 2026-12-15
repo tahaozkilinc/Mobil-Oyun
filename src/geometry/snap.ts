@@ -57,7 +57,8 @@ export function snapDirection(dir: Vec2, toleranceDeg: number): AngleSnap {
 /** Unit vectors for multiples of 45 degrees without trigonometric noise on the axes. */
 function exactUnitDirection(angle: number): Vec2 {
   const d = fromAngle(angle);
-  const clean = (v: number): number => (Math.abs(v) < 1e-12 ? 0 : Math.abs(Math.abs(v) - 1) < 1e-12 ? Math.sign(v) : v);
+  const clean = (v: number): number =>
+    Math.abs(v) < 1e-12 ? 0 : Math.abs(Math.abs(v) - 1) < 1e-12 ? Math.sign(v) : v;
   return vec(clean(d.x), clean(d.y));
 }
 

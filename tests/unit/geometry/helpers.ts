@@ -24,7 +24,13 @@ export function samplePolyline(points: readonly Vec2[], perSegment = 12): Vec2[]
   return out;
 }
 
-export function sampleCircleStroke(center: Vec2, radius: number, from: number, to: number, count = 24): Vec2[] {
+export function sampleCircleStroke(
+  center: Vec2,
+  radius: number,
+  from: number,
+  to: number,
+  count = 24,
+): Vec2[] {
   const out: Vec2[] = [];
   for (let i = 0; i <= count; i++) {
     const a = from + ((to - from) * i) / count;
