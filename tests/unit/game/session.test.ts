@@ -94,7 +94,9 @@ describe('LevelSession', () => {
     );
     session.start();
     const thin = session.bench.find((p) => p.thickness === 'standard')!;
-    expect(session.place(thin.id)).toEqual([]);
+    const thinEvents = session.place(thin.id);
+    expect(types(thinEvents)).not.toContain('placed');
+    expect(thinEvents.some((e) => e.type === 'scrapped' && e.reason === 'unneeded')).toBe(true);
     const thick = session.bench.find((p) => p.thickness === 'thick')!;
     expect(types(session.place(thick.id))).toContain('placed');
   });

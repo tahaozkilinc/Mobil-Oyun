@@ -16,6 +16,38 @@ const PIPE_STEP = 1 / 16;
 const PIPE_RADII = [3 / 16, 1 / 4, 5 / 16];
 const COLUMN_SIZES = [0.375, 0.5, 0.625, 0.75];
 const MIN_WALL_CLEARANCE = 0.75;
+/** Smallest corner taken out of an L-shaped room, and the wall it must leave standing. */
+const L_CUT_MIN = 1.25;
+const L_WALL_KEEP = 1.5;
+const MAX_SLANTED_CORNERS = 2;
+const SLANT_RUN_MIN = 0.75;
+const SLANT_RUN_MAX = 1.5;
+/** Shallow 1:2 walls use a coarser run so that their crossings stay on the ruler grid. */
+const SHALLOW_RUN_STEP = 0.25;
+const SHALLOW_RUN_MIN = 1;
+const SHALLOW_RUN_MAX = 2;
+const SLOPES = [1, 1, 0.5, 2];
+const MAX_COLUMNS = 2;
+const COLUMN_SPACING = 0.5;
+const POOL_RADIUS_MIN = 0.875;
+const POOL_RADIUS_MAX = 1.5;
+const HAMAM_CHAMFER_MIN = 0.75;
+const HAMAM_CHAMFER_MAX = 1.25;
+const HAMAM_STONE_MIN = 0.75;
+const HAMAM_STONE_MAX = 1.125;
+const MAX_PIPES = 3;
+const PIPE_BOX_CHANCE = 0.25;
+const PIPE_BOX_MIN = 0.25;
+const PIPE_BOX_MAX = 0.5;
+const PIPE_BOX_MARGIN = 0.25;
+const DRAIN_RADIUS_LIMIT = 0.2;
+const FOUNTAIN_RADIUS_MIN = 0.875;
+const FOUNTAIN_RADIUS_MAX = 1.25;
+const COURTYARD_COLUMN_SIZE = 0.5;
+const COURTYARD_COLUMN_INSET_MIN = 0.5;
+const COURTYARD_COLUMN_INSET_MAX = 1;
+const COURTYARD_COLUMN_FROM_BACK = 1.125;
+const MAX_GRID_OFFSET = 0.875;
 
 export interface RoomSize {
   readonly width: number;
@@ -48,8 +80,8 @@ function carveRect(w: number, h: number, cuts: readonly Shape[]): Vec2[] {
 }
 
 function lshape(rng: Rng, w: number, h: number): Draft {
-  const cutW = rng.stepped(1.25, w - 1.5, LAYOUT_STEP);
-  const cutH = rng.stepped(1.25, h - 1.5, LAYOUT_STEP);
+  const cutW = rng.stepped(L_CUT_MIN, w - L_WALL_KEEP, LAYOUT_STEP);
+  const cutH = rng.stepped(L_CUT_MIN, h - L_WALL_KEEP, LAYOUT_STEP);
   const c = cornerPoint(rng.int(0, 3), w, h);
   const x = c.x === 0 ? 0 : w - cutW;
   const y = c.y === 0 ? 0 : h - cutH;
@@ -57,14 +89,14 @@ function lshape(rng: Rng, w: number, h: number): Draft {
 }
 
 function slanted(rng: Rng, w: number, h: number): Draft {
-  const corners = rng.shuffle([0, 1, 2, 3]).slice(0, rng.int(1, 2));
-  const slope = rng.pick([1, 1, 0.5, 2]);
+  const corners = rng.shuffle([0, 1, 2, 3]).slice(0, rng.int(1, MAX_SLANTED_CORNERS));
+  const slope = rng.pick(SLOPES);
   const cuts = corners.map((corner) => {
     const runX =
       slope === 0.5
-        ? rng.stepped(1, Math.min(2, w / 2), 0.25)
-        : rng.stepped(0.75, Math.min(1.5, w / 2), LAYOUT_STEP);
-    const runY = Math.min(runX * slope, Math.floor(h / 2 / 0.25) * 0.25);
+        ? rng.stepped(SHALLOW_RUN_MIN, Math.min(SHALLOW_RUN_MAX, w / 2), SHALLOW_RUN_STEP)
+        : rng.stepped(SLANT_RUN_MIN, Math.min(SLANT_RUN_MAX, w / 2), LAYOUT_STEP);
+    const runY = Math.min(runX * slope, Math.floor(h / 2 / SHALLOW_RUN_STEP) * SHALLOW_RUN_STEP);
     const c = cornerPoint(corner, w, h);
     const sx = c.x === 0 ? 1 : -1;
     const sy = c.y === 0 ? 1 : -1;
@@ -74,7 +106,7 @@ function slanted(rng: Rng, w: number, h: number): Draft {
 }
 
 function columns(rng: Rng, w: number, h: number): Draft {
-  const count = rng.int(1, 2);
+  const count = rng.int(1, MAX_COLUMNS);
   const obstacles: ObstacleDef[] = [];
   for (let i = 0; i < count; i++) {
     const size = rng.pick(COLUMN_SIZES);
@@ -82,7 +114,12 @@ function columns(rng: Rng, w: number, h: number): Draft {
     const y = rng.stepped(MIN_WALL_CLEARANCE, h - size - MIN_WALL_CLEARANCE, LAYOUT_STEP);
     const overlaps = obstacles.some((o) => {
       const b = boundsOf(o.shape.outer);
-      return x < b.maxX + 0.5 && x + size > b.minX - 0.5 && y < b.maxY + 0.5 && y + size > b.minY - 0.5;
+      return (
+        x < b.maxX + COLUMN_SPACING &&
+        x + size > b.minX - COLUMN_SPACING &&
+        y < b.maxY + COLUMN_SPACING &&
+        y + size > b.minY - COLUMN_SPACING
+      );
     });
     if (!overlaps) obstacles.push({ kind: 'column', shape: rectShape(x, y, size, size) });
   }
@@ -90,7 +127,11 @@ function columns(rng: Rng, w: number, h: number): Draft {
 }
 
 function pool(rng: Rng, w: number, h: number): Draft {
-  const radius = rng.stepped(0.875, Math.min(1.5, Math.min(w, h) / 2 - 0.875), LAYOUT_STEP);
+  const radius = rng.stepped(
+    POOL_RADIUS_MIN,
+    Math.min(POOL_RADIUS_MAX, Math.min(w, h) / 2 - MIN_WALL_CLEARANCE),
+    LAYOUT_STEP,
+  );
   const cx = rng.stepped(radius + MIN_WALL_CLEARANCE, w - radius - MIN_WALL_CLEARANCE, LAYOUT_STEP);
   const cy = rng.stepped(radius + MIN_WALL_CLEARANCE, h - radius - MIN_WALL_CLEARANCE, LAYOUT_STEP);
   const circle: Circle = { center: vec(cx, cy), radius };
@@ -115,8 +156,8 @@ function octagon(size: number, chamfer: number): Vec2[] {
 }
 
 function hamam(rng: Rng, w: number): Draft {
-  const chamfer = rng.stepped(0.75, Math.min(1.25, w / 4), LAYOUT_STEP);
-  const radius = rng.stepped(0.75, Math.min(1.125, w / 4), LAYOUT_STEP);
+  const chamfer = rng.stepped(HAMAM_CHAMFER_MIN, Math.min(HAMAM_CHAMFER_MAX, w / 4), LAYOUT_STEP);
+  const radius = rng.stepped(HAMAM_STONE_MIN, Math.min(HAMAM_STONE_MAX, w / 4), LAYOUT_STEP);
   const center = vec(
     Math.round(w / 2 / LAYOUT_STEP) * LAYOUT_STEP,
     Math.round(w / 2 / LAYOUT_STEP) * LAYOUT_STEP,
@@ -135,7 +176,7 @@ function pipes(rng: Rng, w: number, h: number, gridOrigin: Vec2): Draft {
   const cellsX = Math.floor(w - gridOrigin.x);
   const cellsY = Math.floor(h - gridOrigin.y);
   const used = new Set<string>();
-  const count = rng.int(1, 3);
+  const count = rng.int(1, MAX_PIPES);
   for (let i = 0; i < count * 3 && obstacles.length < count; i++) {
     const cx = rng.int(1, Math.max(1, cellsX - 1));
     const cy = rng.int(1, Math.max(1, cellsY - 1));
@@ -145,11 +186,11 @@ function pipes(rng: Rng, w: number, h: number, gridOrigin: Vec2): Draft {
     const cellY = gridOrigin.y + cy;
     if (cellX + 1 > w || cellY + 1 > h || cellX < 0 || cellY < 0) continue;
     used.add(key);
-    if (rng.chance(0.25)) {
-      const bw = rng.stepped(0.25, 0.5, LAYOUT_STEP);
-      const bh = rng.stepped(0.25, 0.5, LAYOUT_STEP);
-      const bx = cellX + rng.stepped(0.25, 1 - bw - 0.25, LAYOUT_STEP);
-      const by = cellY + rng.stepped(0.25, 1 - bh - 0.25, LAYOUT_STEP);
+    if (rng.chance(PIPE_BOX_CHANCE)) {
+      const bw = rng.stepped(PIPE_BOX_MIN, PIPE_BOX_MAX, LAYOUT_STEP);
+      const bh = rng.stepped(PIPE_BOX_MIN, PIPE_BOX_MAX, LAYOUT_STEP);
+      const bx = cellX + rng.stepped(PIPE_BOX_MARGIN, 1 - bw - PIPE_BOX_MARGIN, LAYOUT_STEP);
+      const by = cellY + rng.stepped(PIPE_BOX_MARGIN, 1 - bh - PIPE_BOX_MARGIN, LAYOUT_STEP);
       obstacles.push({ kind: 'box', shape: rectShape(bx, by, bw, bh) });
       continue;
     }
@@ -160,24 +201,31 @@ function pipes(rng: Rng, w: number, h: number, gridOrigin: Vec2): Draft {
       cellY + rng.stepped(margin, 1 - margin, PIPE_STEP),
     );
     const circle: Circle = { center, radius };
-    obstacles.push({ kind: radius < 0.2 ? 'drain' : 'pipe', shape: makeShape(circleRing(circle)), circle });
+    obstacles.push({
+      kind: radius < DRAIN_RADIUS_LIMIT ? 'drain' : 'pipe',
+      shape: makeShape(circleRing(circle)),
+      circle,
+    });
     circles.push(circle);
   }
   return { outline: rectRing(0, 0, w, h), obstacles, circles };
 }
 
 function courtyard(rng: Rng, w: number, h: number): Draft {
-  const radius = rng.stepped(0.875, 1.25, LAYOUT_STEP);
+  const radius = rng.stepped(FOUNTAIN_RADIUS_MIN, FOUNTAIN_RADIUS_MAX, LAYOUT_STEP);
   const center = vec(
     Math.round(w / 2 / LAYOUT_STEP) * LAYOUT_STEP,
     Math.round(h / 2 / LAYOUT_STEP) * LAYOUT_STEP,
   );
   const circle: Circle = { center, radius };
   const obstacles: ObstacleDef[] = [{ kind: 'fountain', shape: makeShape(circleRing(circle)), circle }];
-  const size = 0.5;
-  const x = rng.stepped(0.5, 1, LAYOUT_STEP);
-  obstacles.push({ kind: 'column', shape: rectShape(x, h - 1.125, size, size) });
-  obstacles.push({ kind: 'column', shape: rectShape(w - x - size, h - 1.125, size, size) });
+  const size = COURTYARD_COLUMN_SIZE;
+  const x = rng.stepped(COURTYARD_COLUMN_INSET_MIN, COURTYARD_COLUMN_INSET_MAX, LAYOUT_STEP);
+  obstacles.push({ kind: 'column', shape: rectShape(x, h - COURTYARD_COLUMN_FROM_BACK, size, size) });
+  obstacles.push({
+    kind: 'column',
+    shape: rectShape(w - x - size, h - COURTYARD_COLUMN_FROM_BACK, size, size),
+  });
   return { outline: rectRing(0, 0, w, h), obstacles, circles: [circle] };
 }
 
@@ -204,7 +252,10 @@ function draftRoom(archetype: Archetype, rng: Rng, size: RoomSize, gridOrigin: V
 }
 
 export function buildRoom(archetype: Archetype, rng: Rng, size: RoomSize): RoomGeometry {
-  const gridOrigin = vec(-rng.stepped(0, 0.875, LAYOUT_STEP), -rng.stepped(0, 0.875, LAYOUT_STEP));
+  const gridOrigin = vec(
+    -rng.stepped(0, MAX_GRID_OFFSET, LAYOUT_STEP),
+    -rng.stepped(0, MAX_GRID_OFFSET, LAYOUT_STEP),
+  );
   const draft = draftRoom(archetype, rng, size, gridOrigin);
   const outline = makeShape(draft.outline);
   let floor: Shape[] = [outline];

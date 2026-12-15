@@ -1,3 +1,5 @@
+import { GeometryError } from '../geometry/boolean';
+import type { CutOutcome } from '../geometry/cut';
 import { cutShape } from '../geometry/cut';
 import type { FitTarget, Placement } from '../geometry/fit';
 import { GOOD_FIT, findBestPlacement, gradeFit, makeFitTarget } from '../geometry/fit';
@@ -65,7 +67,11 @@ export type SessionEvent =
       readonly placement: Placement;
     }
   | { readonly type: 'blocked'; readonly piece: PieceState; readonly slot: SlotDef }
-  | { readonly type: 'scrapped'; readonly piece: PieceState; readonly reason: 'player' | 'useless' }
+  | {
+      readonly type: 'scrapped';
+      readonly piece: PieceState;
+      readonly reason: 'player' | 'useless' | 'unneeded';
+    }
   | { readonly type: 'completed' }
   | { readonly type: 'outOfMaterial' };
 
@@ -101,6 +107,16 @@ interface State {
 /** Relative distance from a circle within which a slot vertex counts as lying on its arc. */
 const ON_CIRCLE_TOLERANCE = 1e-3;
 const MIN_ARC_VERTICES = 3;
+
+/** Cuts that make the clipper fail on degenerate input are treated like cuts that miss. */
+function safeCut(shape: Shape, cut: InterpretedCut): CutOutcome | null {
+  try {
+    return cutShape(shape, cut.path);
+  } catch (error: unknown) {
+    if (error instanceof GeometryError) return null;
+    throw error;
+  }
+}
 
 function cloneState(s: State): State {
   const slabs = new Map<string, SlabRuntime>();
@@ -260,7 +276,7 @@ export class LevelSession {
   ): { shapes: Shape[]; placements: (Placement | null)[] } | null {
     const piece = this.piece(pieceId);
     if (!piece) return null;
-    const outcome = cutShape(piece.shape, cut.path);
+    const outcome = safeCut(piece.shape, cut);
     if (!outcome) return null;
     const targets = this.targetsFor(piece);
     return {
@@ -275,7 +291,7 @@ export class LevelSession {
     if (!TOOLS[tool].kinds.includes(cut.kind)) return { ok: false, reason: 'toolCannot' };
     const source = this.piece(pieceId);
     if (!source) return { ok: false, reason: 'unknownPiece' };
-    const outcome = cutShape(source.shape, cut.path);
+    const outcome = safeCut(source.shape, cut);
     if (!outcome) return { ok: false, reason: 'invalid' };
 
     const slab = this.state.slabs.get(source.slabId);
@@ -472,7 +488,10 @@ export class LevelSession {
     const events: SessionEvent[] = [];
     if (!this.complete) {
       for (const piece of [...this.state.bench]) {
-        if (!piece.raw && !this.isUseful(piece, false)) {
+        if (piece.raw && this.compatibleOpenSlots(piece).length === 0) {
+          this.removeFromBench(piece.id);
+          events.push({ type: 'scrapped', piece, reason: 'unneeded' });
+        } else if (!piece.raw && !this.isUseful(piece, false)) {
           this.removeFromBench(piece.id);
           events.push({ type: 'scrapped', piece, reason: 'useless' });
         }

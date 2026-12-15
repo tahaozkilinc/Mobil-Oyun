@@ -1,4 +1,4 @@
-import { intersectionArea } from './boolean';
+import { GeometryError, intersectionArea } from './boolean';
 import type { Bounds } from './bounds';
 import { boundsHeight, boundsOverlap, boundsWidth } from './bounds';
 import type { Shape } from './shape';
@@ -67,10 +67,20 @@ const REFINE_DIRECTIONS: readonly Vec2[] = [vec(1, 0), vec(-1, 0), vec(0, 1), ve
 const MAX_REFINE_ITERATIONS_PER_STEP = 6;
 const DIMENSION_RATIO_FLOOR = 0.6;
 
+/** A clipping failure on a near-degenerate piece counts as no overlap rather than an error. */
+function safeIntersectionArea(a: Shape, b: Shape): number {
+  try {
+    return intersectionArea(a, b);
+  } catch (error: unknown) {
+    if (error instanceof GeometryError) return 0;
+    throw error;
+  }
+}
+
 export function scorePlacement(pieceArea: number, placed: Shape, target: FitTarget): FitScore {
   const placedBounds = shapeBounds(placed);
   if (!boundsOverlap(placedBounds, target.bounds)) return { coverage: 0, precision: 0, score: 0 };
-  const overlap = intersectionArea(placed, target.shape);
+  const overlap = safeIntersectionArea(placed, target.shape);
   const coverage = Math.min(1, overlap / target.area);
   const precision = Math.min(1, overlap / pieceArea);
   return { coverage, precision, score: Math.min(coverage, precision) };
