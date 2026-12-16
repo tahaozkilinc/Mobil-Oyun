@@ -6,6 +6,8 @@ export type RewardedOutcome = 'rewarded' | 'closed' | 'unavailable';
 
 /** What the game needs from an ad network; never call it during active play. */
 export interface AdService {
+  /** False when the build has no ad network: callers hide every ad-gated option. */
+  readonly available: boolean;
   showRewarded(placement: RewardedPlacement): Promise<RewardedOutcome>;
   /** Between levels only; returns true if an ad was actually shown. */
   maybeShowInterstitial(levelsCompleted: number): Promise<boolean>;
@@ -51,6 +53,7 @@ export interface AdPresenter {
  * an AdMob/AppLovin adapter implementing AdService for release.
  */
 export class MockAdService implements AdService {
+  readonly available = true;
   private adsRemoved = false;
   private lastInterstitial: number | null = null;
 
@@ -84,5 +87,22 @@ export class MockAdService implements AdService {
       rewarded: false,
     });
     return true;
+  }
+}
+
+/** Store builds without an ad SDK: nothing is shown and no reward is ever granted. */
+export class NoAdService implements AdService {
+  readonly available = false;
+
+  showRewarded(_placement: RewardedPlacement): Promise<RewardedOutcome> {
+    return Promise.resolve('unavailable');
+  }
+
+  maybeShowInterstitial(_levelsCompleted: number): Promise<boolean> {
+    return Promise.resolve(false);
+  }
+
+  setAdsRemoved(_removed: boolean): void {
+    // Nothing to switch off.
   }
 }

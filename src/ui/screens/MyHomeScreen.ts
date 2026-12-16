@@ -238,7 +238,7 @@ export class MyHomeScreen implements Screen {
       );
       const product = PACK_PRODUCT[patternById(id).pack];
       const listing = product ? PRODUCTS.find((p) => p.id === product) : undefined;
-      if (product && listing) {
+      if (product && listing && this.app.purchases.available) {
         buttons.push(
           button({
             label: t('myHome.packOffer', { name: productName(product), price: listing.price }),

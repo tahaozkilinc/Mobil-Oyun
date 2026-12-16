@@ -77,6 +77,7 @@ export const tr = {
   'hint.none': 'Şu an bir öneri yok, bir parça seçip dene',
   'hint.left': '{n} ipucu',
   'hint.more': 'İpucu (reklam)',
+  'hint.empty': 'İpucun kalmadı. Günlük hediye yenilerini getirir.',
   'extraCuts.offer': '+2 kesim (reklam)',
 
   'results.title': 'Oda pırıl pırıl!',

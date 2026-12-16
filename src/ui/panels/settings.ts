@@ -7,7 +7,7 @@ import { productName } from '../presenters';
 import { button, icon, openPanel, segmented, toast, toggleRow, volumeRows } from '../components';
 import { h } from '../dom';
 
-export const APP_VERSION = '0.9.0';
+export const APP_VERSION = '1.0.0';
 
 /** Settings: sound, music, vibration, motion, colour-blind aid, magnet, language, purchases. */
 export function openSettings(app: AppServices, onChanged?: () => void): void {
@@ -93,8 +93,8 @@ export function openSettings(app: AppServices, onChanged?: () => void): void {
         void panel.close().then(() => openSettings(app, onChanged));
       },
     ),
-    h('h3', { class: 'settings__heading', text: t('settings.purchases') }),
-    h('div', { class: 'settings__shop' }, removeAds, restore),
+    app.purchases.available ? h('h3', { class: 'settings__heading', text: t('settings.purchases') }) : null,
+    app.purchases.available ? h('div', { class: 'settings__shop' }, removeAds, restore) : null,
     h(
       'div',
       { class: 'settings__footer' },

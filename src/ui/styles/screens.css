@@ -566,15 +566,20 @@
   width: 100%;
 }
 
+/* Only the purchases block needs a rule above the footer; rows already end in one. */
+.settings__shop + .settings__footer {
+  margin-top: 14px;
+  border-top: 2px dashed rgba(32, 38, 58, 0.12);
+}
+
 .settings__footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 4px 10px;
-  margin-top: 14px;
+  margin-top: 6px;
   padding-top: 8px;
-  border-top: 2px dashed rgba(32, 38, 58, 0.12);
   color: var(--s-textMuted);
   font-size: var(--fs-xs);
 }

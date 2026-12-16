@@ -291,12 +291,16 @@ export class LevelScreen implements Screen {
 
   private updateHintBadge(): void {
     const n = this.app.save.data.hints;
-    setBadge(this.hintBtn, n > 0 ? String(n) : '+');
+    setBadge(this.hintBtn, n > 0 ? String(n) : this.app.ads.available ? '+' : '0');
   }
 
   private async useHint(): Promise<void> {
     if (this.game.isBusy) return;
     if (this.app.save.data.hints <= 0) {
+      if (!this.app.ads.available) {
+        toast(t('hint.empty'), 'warn');
+        return;
+      }
       const outcome = await this.app.ads.showRewarded('hint');
       if (outcome !== 'rewarded') return;
     } else {
@@ -337,7 +341,7 @@ export class LevelScreen implements Screen {
 
   /** When the active slab has no cuts left, a small optional "+2 cuts" offer appears. */
   private offerExtraCuts(): void {
-    if (this.cutsChip.querySelector('.chip__offer')) return;
+    if (!this.app.ads.available || this.cutsChip.querySelector('.chip__offer')) return;
     const offer = h('button', {
       class: 'chip__offer',
       text: t('extraCuts.offer'),
@@ -453,7 +457,7 @@ export class LevelScreen implements Screen {
       }),
       button({ label: t('pause.quit'), icon: 'home', tone: 'warm', onClick: () => this.quit() }),
     ];
-    if (this.options.onSkip) {
+    if (this.options.onSkip && this.app.ads.available) {
       actions.push(
         button({
           label: t('pause.skip'),
@@ -497,21 +501,25 @@ export class LevelScreen implements Screen {
   }
 
   private openOutOfMaterial(): void {
-    const actions: HTMLButtonElement[] = [
-      button({
-        label: t('oom.spare'),
-        icon: 'ad',
-        tone: 'gold',
-        onClick: () => {
-          void panel.close();
-          void this.app.ads.showRewarded('spareSlab').then((o) => {
-            if (o === 'rewarded') void this.game.addSpareSlab();
-            else this.openOutOfMaterial();
-          });
-        },
-      }),
-    ];
-    if (this.game.session.canRestoreScrap) {
+    const ads = this.app.ads.available;
+    const actions: HTMLButtonElement[] = [];
+    if (ads) {
+      actions.push(
+        button({
+          label: t('oom.spare'),
+          icon: 'ad',
+          tone: 'gold',
+          onClick: () => {
+            void panel.close();
+            void this.app.ads.showRewarded('spareSlab').then((o) => {
+              if (o === 'rewarded') void this.game.addSpareSlab();
+              else this.openOutOfMaterial();
+            });
+          },
+        }),
+      );
+    }
+    if (ads && this.game.session.canRestoreScrap) {
       actions.push(
         button({
           label: t('oom.restore'),

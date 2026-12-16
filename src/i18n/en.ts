@@ -76,6 +76,7 @@ export const en: Messages = {
   'hint.none': 'No suggestion right now, pick a piece and try',
   'hint.left': '{n} hints',
   'hint.more': 'Hint (ad)',
+  'hint.empty': 'No hints left. The daily gift brings new ones.',
   'extraCuts.offer': '+2 cuts (ad)',
 
   'results.title': 'Spotless!',

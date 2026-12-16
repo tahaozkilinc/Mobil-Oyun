@@ -21,6 +21,8 @@ export type PurchaseOutcome =
   { readonly ok: true } | { readonly ok: false; readonly reason: 'cancelled' | 'failed' };
 
 export interface PurchaseService {
+  /** False when the build has no store billing: callers hide every paid item. */
+  readonly available: boolean;
   purchase(id: ProductId): Promise<PurchaseOutcome>;
   /** Product ids the store says the player owns. */
   restore(): Promise<ProductId[]>;
@@ -32,6 +34,7 @@ export interface PurchaseConfirmer {
 
 /** Mock store: asks for confirmation in a test dialog and remembers ownership in memory. */
 export class MockPurchaseService implements PurchaseService {
+  readonly available = true;
   private readonly owned = new Set<ProductId>();
 
   constructor(
@@ -51,5 +54,18 @@ export class MockPurchaseService implements PurchaseService {
 
   restore(): Promise<ProductId[]> {
     return Promise.resolve([...this.owned]);
+  }
+}
+
+/** Store builds without billing: nothing can be bought, nothing is owned. */
+export class NoPurchaseService implements PurchaseService {
+  readonly available = false;
+
+  purchase(_id: ProductId): Promise<PurchaseOutcome> {
+    return Promise.resolve({ ok: false, reason: 'failed' });
+  }
+
+  restore(): Promise<ProductId[]> {
+    return Promise.resolve([]);
   }
 }

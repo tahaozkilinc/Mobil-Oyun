@@ -16,11 +16,11 @@ import { advanceRun, newRun, WORKSHOP_UNLOCK_LEVEL, workshopOpen, workshopParams
 import { addLeaderboardEntry, SaveManager } from '../meta/save';
 import { SceneView } from '../render/SceneView';
 import type { AdService } from '../services/ads';
-import { MockAdService } from '../services/ads';
+import { MockAdService, NoAdService } from '../services/ads';
 import { MockAnalytics } from '../services/analytics';
 import { HapticsService } from '../services/haptics';
 import type { PurchaseService } from '../services/purchases';
-import { MockPurchaseService } from '../services/purchases';
+import { MockPurchaseService, NoPurchaseService } from '../services/purchases';
 import { createStore } from '../services/storage';
 import { setLiveRegion, setOverlayLayer, setPressFeedback, toast } from '../ui/components';
 import { h } from '../ui/dom';
@@ -77,8 +77,14 @@ export class App implements AppServices {
       this.haptics.play('select');
     });
     this.view = new SceneView(stage);
-    this.ads = new MockAdService(new MockAdPresenter(this.overlay), this.analytics);
-    this.purchases = new MockPurchaseService(new MockPurchaseConfirmer(), this.analytics);
+    // Store builds made with VITE_MONETIZATION=off ship no stand-in ads or prices.
+    const monetized = import.meta.env.VITE_MONETIZATION !== 'off';
+    this.ads = monetized
+      ? new MockAdService(new MockAdPresenter(this.overlay), this.analytics)
+      : new NoAdService();
+    this.purchases = monetized
+      ? new MockPurchaseService(new MockPurchaseConfirmer(), this.analytics)
+      : new NoPurchaseService();
     this.nav = {
       home: () => this.showHome(),
       campaign: (index) => void this.playCampaign(index),
@@ -249,12 +255,14 @@ export class App implements AppServices {
       onNext: hasNext ? () => void this.nextLevel(level.index + 1) : undefined,
       onReplay: () => this.startLevel(level),
       onHome: () => this.showHome(),
-      onDouble: async () => {
-        const outcomeAd = await this.ads.showRewarded('coinMultiplier');
-        if (outcomeAd !== 'rewarded') return 0;
-        this.save.update((d) => (d.coins += coins));
-        return coins;
-      },
+      onDouble: !this.ads.available
+        ? undefined
+        : async () => {
+            const outcomeAd = await this.ads.showRewarded('coinMultiplier');
+            if (outcomeAd !== 'rewarded') return 0;
+            this.save.update((d) => (d.coins += coins));
+            return coins;
+          },
     });
   }
 
