@@ -20,6 +20,10 @@ export type AssistLevel = 'strong' | 'normal' | 'off';
 export interface Settings {
   sound: boolean;
   music: boolean;
+  /** 0..1, used while sound is on. */
+  soundVolume: number;
+  /** 0..1, used while music is on. */
+  musicVolume: number;
   haptics: boolean;
   reduceMotion: boolean;
   colorblind: boolean;
@@ -79,6 +83,8 @@ export interface SaveData {
 export const DEFAULT_SETTINGS: Settings = {
   sound: true,
   music: true,
+  soundVolume: 0.8,
+  musicVolume: 0.6,
   haptics: true,
   reduceMotion: false,
   colorblind: false,
@@ -215,6 +221,8 @@ export function normalize(raw: unknown, now = Date.now()): SaveData {
     settings: {
       sound: bool(settings.sound, DEFAULT_SETTINGS.sound),
       music: bool(settings.music, DEFAULT_SETTINGS.music),
+      soundVolume: num(settings.soundVolume, DEFAULT_SETTINGS.soundVolume, 0, 1),
+      musicVolume: num(settings.musicVolume, DEFAULT_SETTINGS.musicVolume, 0, 1),
       haptics: bool(settings.haptics, DEFAULT_SETTINGS.haptics),
       reduceMotion: bool(settings.reduceMotion, DEFAULT_SETTINGS.reduceMotion),
       colorblind: bool(settings.colorblind, DEFAULT_SETTINGS.colorblind),

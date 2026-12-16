@@ -24,6 +24,16 @@ describe('save migration', () => {
     expect(data.settings.haptics).toBe(true);
   });
 
+  it('gives older saves default volumes and clamps bad ones', () => {
+    const old = normalize({ version: SAVE_VERSION, settings: { sound: true, music: false } });
+    expect(old.settings.soundVolume).toBe(0.8);
+    expect(old.settings.musicVolume).toBe(0.6);
+    expect(old.settings.music).toBe(false);
+    const bad = normalize({ version: SAVE_VERSION, settings: { soundVolume: 7, musicVolume: -1 } });
+    expect(bad.settings.soundVolume).toBe(1);
+    expect(bad.settings.musicVolume).toBe(0);
+  });
+
   it('keeps a current save unchanged', () => {
     const save = defaultSave(5);
     save.coins = 42;

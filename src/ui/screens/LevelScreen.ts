@@ -10,7 +10,17 @@ import type { CustomerLook } from '../../meta/customers';
 import type { AssistLevel } from '../../meta/save';
 import { floorPatternFor } from '../../render/roomStyle';
 import type { IconName } from '../icons';
-import { announce, button, clientToLocal, floatText, icon, openPanel, setBadge, toast } from '../components';
+import {
+  announce,
+  button,
+  clientToLocal,
+  floatText,
+  icon,
+  openPanel,
+  setBadge,
+  toast,
+  volumeRows,
+} from '../components';
 import { clear, h } from '../dom';
 import { portrait } from '../portraits';
 import { layout } from '../tokens';
@@ -458,7 +468,21 @@ export class LevelScreen implements Screen {
         }),
       );
     }
-    const panel = openPanel({ title: t('pause.title'), actions, className: 'panel--menu' });
+    const app = this.app;
+    const volume = volumeRows(
+      app.save.data.settings,
+      (patch) => {
+        app.save.update((d) => Object.assign(d.settings, patch));
+        app.applySettings();
+      },
+      () => app.audio.place('perfect', 1),
+    );
+    const panel = openPanel({
+      title: t('pause.title'),
+      body: h('div', { class: 'settings settings--pause' }, ...volume),
+      actions,
+      className: 'panel--menu',
+    });
   }
 
   private restart(reason: 'restart' | 'outOfMaterial'): void {

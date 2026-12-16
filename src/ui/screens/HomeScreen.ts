@@ -163,15 +163,16 @@ export class HomeScreen implements Screen {
         open
           ? h('span', { class: 'room-node__num', text: String(index + 1) })
           : icon('lock', 'room-node__lock'),
-        record
-          ? h(
-              'span',
-              { class: 'room-node__stars', attrs: { 'aria-hidden': 'true' } },
-              ...[0, 1, 2].map((s) => icon('star', `room-node__star${s < record.stars ? ' is-on' : ''}`)),
-            )
-          : null,
       );
-      nodes.push(h('li', { class: 'house-card__stop' }, node));
+      // Stars sit under the node (not on it), with an empty row kept for unplayed rooms so the
+      // nodes of a house stay on one line.
+      const earned = record?.stars ?? 0;
+      const starRow = h(
+        'span',
+        { class: `room-node__stars${record ? '' : ' is-empty'}`, attrs: { 'aria-hidden': 'true' } },
+        ...[0, 1, 2].map((s) => icon('star', `room-node__star${s < earned ? ' is-on' : ''}`)),
+      );
+      nodes.push(h('li', { class: 'house-card__stop' }, node, starRow));
     }
     const finished = done === LEVELS_PER_HOUSE;
     const face = portrait(

@@ -26,6 +26,7 @@ export function installTestHook(app: App): void {
     busy: (): boolean => level()?.game.isBusy ?? true,
     finished: (): boolean => level()?.game.isFinished ?? false,
     activePiece: (): string | null => level()?.game.activePieceId ?? null,
+    bench: (): string[] => level()?.game.session.bench.map((p) => p.id) ?? [],
     nextStep: (): TestStep | null => {
       const step = level()?.game.nextStep();
       if (!step) return null;

@@ -314,6 +314,12 @@ export class LevelSession {
     return { ok: true, events };
   }
 
+  /** Where a piece would go as it is, without placing it (for drag feedback). */
+  previewPlace(pieceId: string): Placement | null {
+    const piece = this.piece(pieceId);
+    return piece ? findBestPlacement(piece.shape, this.targetsFor(piece)) : null;
+  }
+
   /** Tries to place a piece as it is (used when the player taps a piece). */
   place(pieceId: string): SessionEvent[] {
     const piece = this.piece(pieceId);

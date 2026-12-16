@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { ButtonToneName } from './tokens';
 import type { Child } from './dom';
 import { h, nextFrame, sleep } from './dom';
@@ -10,8 +11,12 @@ export function setPressFeedback(fn: () => void): void {
   pressFeedback = fn;
 }
 
-export const icon = (name: IconName, className = 'icon'): HTMLSpanElement =>
-  h('span', { class: className, html: ICONS[name] });
+/**
+ * An inline SVG icon. Extra classes are added to the base `icon` class (never replace it): the
+ * base class is what centres the glyph instead of letting it sit on a text baseline.
+ */
+export const icon = (name: IconName, className = ''): HTMLSpanElement =>
+  h('span', { class: className && className !== 'icon' ? `icon ${className}` : 'icon', html: ICONS[name] });
 
 export interface ButtonOptions {
   readonly label?: string;
@@ -242,6 +247,164 @@ export function toggleRow(
     h('span', { class: 'row__label', text: label }),
     sw,
   );
+}
+
+/**
+ * Volume slider row (0..1 shown as 0..100 %). `onInput` runs while dragging, `onCommit` once
+ * the thumb is let go (to play a sample at the new level).
+ */
+export function sliderRow(
+  label: string,
+  iconName: IconName,
+  value: number,
+  onInput: (v: number) => void,
+  onCommit?: (v: number) => void,
+): HTMLElement {
+  const readout = h('span', { class: 'row__value' });
+  const input = h('input', {
+    class: 'slider',
+    attrs: { type: 'range', min: 0, max: 100, step: 5, 'aria-label': label },
+  });
+  const paint = (n: number): void => {
+    const text = t('settings.volume', { n });
+    readout.textContent = text;
+    input.setAttribute('aria-valuetext', text);
+    input.style.setProperty('--fill', `${n}%`);
+  };
+  input.value = String(Math.round(Math.min(1, Math.max(0, value)) * 20) * 5);
+  paint(Number(input.value));
+  input.addEventListener('input', () => {
+    const n = Number(input.value);
+    paint(n);
+    onInput(n / 100);
+  });
+  input.addEventListener('change', () => onCommit?.(Number(input.value) / 100));
+  return h(
+    'div',
+    { class: 'row row--slider' },
+    icon(iconName, 'row__icon'),
+    h('span', { class: 'row__label', text: label }),
+    readout,
+    input,
+  );
+}
+
+/**
+ * Sound and music volume rows, shared by the pause menu and settings. A level of 0 also switches
+ * the channel off, so the saved on/off flags and the sliders never disagree.
+ */
+export function volumeRows(
+  settings: { sound: boolean; music: boolean; soundVolume: number; musicVolume: number },
+  change: (patch: { sound?: boolean; music?: boolean; soundVolume?: number; musicVolume?: number }) => void,
+  sample: () => void,
+): HTMLElement[] {
+  return [
+    sliderRow(
+      t('settings.sound'),
+      'sound',
+      settings.sound ? settings.soundVolume : 0,
+      (v) => change({ soundVolume: v, sound: v > 0 }),
+      (v) => {
+        if (v > 0) sample();
+      },
+    ),
+    sliderRow(t('settings.music'), 'music', settings.music ? settings.musicVolume : 0, (v) =>
+      change({ musicVolume: v, music: v > 0 }),
+    ),
+  ];
+}
+
+/**
+ * Makes a sideways list usable with a mouse as well as a finger: drag it, turn the wheel, use the
+ * Previous/Next buttons, or the arrow keys between its buttons. Touch keeps native scrolling.
+ * Returns a wrapper holding the arrows and the list.
+ */
+export function horizontalScroller(list: HTMLElement): HTMLElement {
+  let drag: { id: number; x: number; left: number; moved: boolean } | null = null;
+  let swallowClick = false;
+  list.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    drag = { id: e.pointerId, x: e.clientX, left: list.scrollLeft, moved: false };
+  });
+  list.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) > 6) {
+      drag.moved = true;
+      list.setPointerCapture(e.pointerId);
+      list.classList.add('is-dragging');
+    }
+    if (drag.moved) list.scrollLeft = drag.left - dx;
+  });
+  const end = (e: PointerEvent): void => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const moved = drag.moved;
+    drag = null;
+    list.classList.remove('is-dragging');
+    if (!moved) return;
+    // The click that follows a drag must not pick the card under the pointer.
+    swallowClick = true;
+    setTimeout(() => (swallowClick = false), 0);
+  };
+  list.addEventListener('pointerup', end);
+  list.addEventListener('pointercancel', end);
+  // A native image drag would steal the pointer and stop the scroll mid-way.
+  list.addEventListener('dragstart', (e) => e.preventDefault());
+  list.addEventListener(
+    'click',
+    (e) => {
+      if (!swallowClick) return;
+      e.stopPropagation();
+      e.preventDefault();
+    },
+    { capture: true },
+  );
+  list.addEventListener(
+    'wheel',
+    (e) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || list.scrollWidth <= list.clientWidth) return;
+      e.preventDefault();
+      list.scrollBy({ left: e.deltaY, behavior: 'auto' });
+    },
+    { passive: false },
+  );
+  list.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const items = [...list.querySelectorAll<HTMLElement>('button')];
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    if (at < 0) return;
+    const to = items[Math.min(items.length - 1, Math.max(0, at + (e.key === 'ArrowRight' ? 1 : -1)))];
+    e.preventDefault();
+    to.focus();
+    to.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  });
+
+  const page = (dir: 1 | -1): void =>
+    list.scrollBy({ left: dir * list.clientWidth * 0.8, behavior: 'smooth' });
+  const prev = button({
+    icon: 'next',
+    tone: 'secondary',
+    size: 'sm',
+    ariaLabel: t('common.prev'),
+    className: 'hscroll__arrow hscroll__arrow--prev',
+    onClick: () => page(-1),
+  });
+  const next = button({
+    icon: 'next',
+    tone: 'secondary',
+    size: 'sm',
+    ariaLabel: t('common.next'),
+    className: 'hscroll__arrow hscroll__arrow--next',
+    onClick: () => page(1),
+  });
+  const update = (): void => {
+    const max = list.scrollWidth - list.clientWidth;
+    prev.disabled = list.scrollLeft <= 2;
+    next.disabled = list.scrollLeft >= max - 2;
+  };
+  list.addEventListener('scroll', update, { passive: true });
+  new ResizeObserver(update).observe(list);
+  return h('div', { class: 'hscroll' }, prev, list, next);
 }
 
 /** Segmented choice (radio group). */

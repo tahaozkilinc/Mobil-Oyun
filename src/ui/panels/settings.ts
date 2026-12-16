@@ -4,7 +4,7 @@ import { setLocale, t } from '../../i18n';
 import { grantProduct } from '../../meta/collection';
 import type { AssistLevel } from '../../meta/save';
 import { productName } from '../presenters';
-import { button, openPanel, segmented, toast, toggleRow } from '../components';
+import { button, openPanel, segmented, toast, toggleRow, volumeRows } from '../components';
 import { h } from '../dom';
 
 export const APP_VERSION = '0.9.0';
@@ -51,19 +51,16 @@ export function openSettings(app: AppServices, onChanged?: () => void): void {
     label: t('settings.resetProgress'),
     tone: 'danger',
     size: 'sm',
-    onClick: () => {
-      if (!window.confirm(t('settings.resetConfirm'))) return;
-      void app.save.reset().then(() => {
-        void panel.close();
-        app.nav.home();
-      });
-    },
+    onClick: () => confirmReset(app, () => void panel.close()),
   });
   const body = h(
     'div',
     { class: 'settings' },
-    toggleRow(t('settings.sound'), 'sound', s.sound, (v) => set((d) => (d.sound = v))),
-    toggleRow(t('settings.music'), 'music', s.music, (v) => set((d) => (d.music = v))),
+    ...volumeRows(
+      s,
+      (patch) => set((d) => Object.assign(d, patch)),
+      () => app.audio.place('perfect', 1),
+    ),
     toggleRow(t('settings.haptics'), 'vibrate', s.haptics, (v) => set((d) => (d.haptics = v))),
     toggleRow(t('settings.reduceMotion'), 'motion', s.reduceMotion, (v) => set((d) => (d.reduceMotion = v))),
     toggleRow(t('settings.colorblind'), 'eye', s.colorblind, (v) => set((d) => (d.colorblind = v))),
@@ -100,4 +97,24 @@ export function openSettings(app: AppServices, onChanged?: () => void): void {
     ),
   );
   const panel = openPanel({ title: t('settings.title'), body, className: 'panel--settings' });
+}
+
+/** In-game confirmation (browser dialogs are blocked inside some web views). */
+function confirmReset(app: AppServices, closeSettings: () => void): void {
+  const yes = button({
+    label: t('settings.resetYes'),
+    tone: 'danger',
+    onClick: () => {
+      void confirm.close();
+      closeSettings();
+      void app.save.reset().then(() => app.nav.home());
+    },
+  });
+  const no = button({ label: t('common.cancel'), tone: 'secondary', onClick: () => void confirm.close() });
+  const confirm = openPanel({
+    title: t('settings.resetProgress'),
+    body: h('p', { class: 'panel__text', text: t('settings.resetConfirm') }),
+    actions: [no, yes],
+    className: 'panel--confirm',
+  });
 }

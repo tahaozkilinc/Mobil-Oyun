@@ -118,8 +118,8 @@ export class App implements AppServices {
   applySettings(): void {
     const s = this.save.data.settings;
     setLocale(s.locale);
-    this.audio.setSfx(s.sound);
-    this.audio.setMusic(s.music);
+    this.audio.setSfx(s.sound, s.soundVolume);
+    this.audio.setMusic(s.music, s.musicVolume);
     this.haptics.enabled = s.haptics;
     this.view.animator.speed = s.reduceMotion ? 0.35 : 1;
     document.documentElement.classList.toggle('cb', s.colorblind);

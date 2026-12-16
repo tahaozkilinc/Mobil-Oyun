@@ -17,39 +17,58 @@ export const questName = (def: QuestDef): string => t(`quest.${def.kind}` as Mes
 export function openDaily(app: AppServices, onChange: () => void): PanelHandle {
   const now = new Date();
   const status = dailyStatus(app.save.data, now);
+  let claimed = false;
+  let todayCell: HTMLElement | null = null;
+
+  /** Today's gift can be taken from the big button or by tapping its glowing card. */
+  const take = (): void => {
+    if (claimed) return;
+    const gift = app.save.update((d) => claimDaily(d, new Date()));
+    if (!gift) return;
+    claimed = true;
+    app.audio.coin();
+    app.haptics.play('success');
+    toast(t('coins.gained', { n: gift.coins }), 'good');
+    if (todayCell) {
+      todayCell.classList.replace('is-today', 'is-taken');
+      todayCell.setAttribute('aria-disabled', 'true');
+      todayCell.appendChild(icon('check', 'daily__check is-new'));
+    }
+    claim.replaceWith(claimedButton());
+    onChange();
+    setTimeout(() => void panel.close(), 900);
+  };
+
   const cells = DAILY_GIFTS.map((gift, i) => {
-    const state =
-      i < status.slot || (!status.available && i === status.slot)
-        ? 'is-taken'
-        : i === status.slot
-          ? 'is-today'
-          : '';
-    return h(
-      'li',
-      { class: `daily__cell ${state} ${i === DAILY_GIFTS.length - 1 ? 'daily__cell--big' : ''}` },
+    const taken = i < status.slot || (!status.available && i === status.slot);
+    const today = !taken && i === status.slot;
+    const big = i === DAILY_GIFTS.length - 1;
+    const content = [
       h('span', { class: 'daily__day', text: t('daily.day', { n: i + 1 }) }),
-      icon(i === DAILY_GIFTS.length - 1 ? 'gift' : 'coin', 'daily__icon'),
-      h('strong', { text: `+${gift.coins}` }),
+      icon(big ? 'gift' : 'coin', 'daily__icon'),
+      h('strong', { class: 'daily__coins', text: `+${gift.coins}` }),
       gift.hints > 0 ? h('span', { class: 'daily__hint', text: t('daily.hints', { n: gift.hints }) }) : null,
-      state === 'is-taken' ? icon('check', 'daily__check') : null,
-    );
+      taken ? icon('check', 'daily__check') : null,
+    ];
+    const cell = today
+      ? h(
+          'button',
+          {
+            class: 'daily__cell is-today',
+            attrs: { type: 'button', 'aria-label': `${t('daily.day', { n: i + 1 })}: ${t('daily.claim')}` },
+            on: { click: take },
+          },
+          ...content,
+        )
+      : h('div', { class: `daily__cell${taken ? ' is-taken' : ''}` }, ...content);
+    if (today) todayCell = cell;
+    return h('li', { class: `daily__slot${big ? ' daily__slot--big' : ''}` }, cell);
   });
-  const claim = button({
-    label: status.available ? t('daily.claim') : t('daily.claimed'),
-    icon: status.available ? 'gift' : undefined,
-    tone: status.available ? 'primary' : 'secondary',
-    size: status.available ? 'lg' : 'md',
-    disabled: !status.available,
-    onClick: () => {
-      const gift = app.save.update((d) => claimDaily(d, new Date()));
-      if (!gift) return;
-      app.audio.coin();
-      app.haptics.play('success');
-      toast(t('coins.gained', { n: gift.coins }), 'good');
-      onChange();
-      void panel.close();
-    },
-  });
+  const claimedButton = (): HTMLButtonElement =>
+    button({ label: t('daily.claimed'), icon: 'check', tone: 'secondary', disabled: true });
+  const claim = status.available
+    ? button({ label: t('daily.claim'), icon: 'gift', tone: 'primary', size: 'lg', onClick: take })
+    : claimedButton();
   const panel = openPanel({
     title: t('daily.title'),
     body: [h('ol', { class: 'daily' }, ...cells), h('p', { class: 'panel__note', text: t('daily.note') })],

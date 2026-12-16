@@ -17,15 +17,30 @@ const ACTIVE = { x: 0, z: 1.45, width: 4.7, depth: 2.25, maxScale: 1.95 } as con
 const MAT = { width: 5.6, depth: 2.75 } as const;
 const TRAY = {
   z: 3.45,
+  /** The three usual places; with more spare pieces the tray is shared out evenly instead. */
   xs: [-2.45, -0.75, 0.95] as const,
   width: 1.45,
   depth: 0.72,
   maxScale: 0.75,
+  /** Room for spares left of the queue stack, used when there are more than three. */
+  minX: -3.15,
+  maxX: 2.05,
+  gap: 0.16,
 } as const;
 const QUEUE = { x: 2.6, z: 3.45, size: 0.62 } as const;
 const MAX_QUEUE_SHOWN = 3;
 /** Extra reach around tray pieces for taps, in bench units. */
 const TAP_MARGIN = 0.28;
+
+/**
+ * Centre and usable width of tray place `index` out of `count`. Up to three spares use the fixed
+ * places; more share the tray evenly so that no two pieces ever sit on top of each other.
+ */
+export function trayPlace(index: number, count: number): { x: number; width: number } {
+  if (count <= TRAY.xs.length) return { x: TRAY.xs[Math.min(index, TRAY.xs.length - 1)], width: TRAY.width };
+  const step = (TRAY.maxX - TRAY.minX) / count;
+  return { x: TRAY.minX + step * (Math.min(index, count - 1) + 0.5), width: step - TRAY.gap };
+}
 
 export interface BenchFrame {
   readonly position: THREE.Vector3;
@@ -119,7 +134,7 @@ export class BenchView {
   }
 
   /** Bench-local transform that shows a piece in the active spot or in a tray place. */
-  frameFor(place: 'active' | number, bounds: Bounds): BenchFrame {
+  frameFor(place: 'active' | number, bounds: Bounds, trayCount: number = TRAY.xs.length): BenchFrame {
     const w = Math.max(boundsWidth(bounds), 0.05);
     const d = Math.max(boundsHeight(bounds), 0.05);
     const c = boundsCenter(bounds);
@@ -130,8 +145,8 @@ export class BenchView {
         scale,
       };
     }
-    const x = TRAY.xs[Math.min(place, TRAY.xs.length - 1)];
-    const scale = Math.min(TRAY.maxScale, TRAY.width / w, TRAY.depth / d);
+    const { x, width } = trayPlace(place, trayCount);
+    const scale = Math.min(TRAY.maxScale, width / w, TRAY.depth / d);
     return { position: new THREE.Vector3(x - c.x * scale, 0.012, TRAY.z + c.y * scale), scale };
   }
 
@@ -163,12 +178,14 @@ export class BenchView {
     this.frames.clear();
     this.activeId = activeId && pieces.some((p) => p.id === activeId) ? activeId : (pieces[0]?.id ?? null);
     const jobs: Promise<void>[] = [];
+    const trayCount = this.pieces.length - (this.activeId ? 1 : 0);
     let tray = 0;
     for (const piece of this.pieces) {
       const isActive = piece.id === this.activeId;
       const frame = this.frameFor(
         isActive ? 'active' : tray++,
         isActive ? piece.frameBounds : shapeBounds(piece.mesh.shape),
+        trayCount,
       );
       this.frames.set(piece.id, frame);
       const mesh = piece.mesh;

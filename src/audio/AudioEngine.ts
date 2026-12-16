@@ -12,7 +12,11 @@ const BASE_NOTE_HZ = 523.25; // C5
 const MUSIC_TEMPO_S = 0.5;
 const MUSIC_LOOKAHEAD_S = 1.2;
 
+/** Music bus gain at full volume: the loop sits quietly under the effects. */
+const MUSIC_LEVEL = 0.16;
+
 const semitone = (hz: number, steps: number): number => hz * 2 ** (steps / 12);
+const clamp01 = (v: number): number => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1);
 
 type Wave = OscillatorType;
 
@@ -24,6 +28,8 @@ export class AudioEngine {
   private noiseBuffer: AudioBuffer | null = null;
   private sfxOn = true;
   private musicOn = true;
+  private sfxVolume = 1;
+  private musicVolume = 1;
   private musicTimer: ReturnType<typeof setInterval> | null = null;
   private nextBeat = 0;
   private beat = 0;
@@ -46,10 +52,10 @@ export class AudioEngine {
       comp.ratio.value = 4;
       this.master.connect(comp).connect(ctx.destination);
       this.sfxBus = ctx.createGain();
-      this.sfxBus.gain.value = this.sfxOn ? 1 : 0;
+      this.sfxBus.gain.value = this.sfxOn ? this.sfxVolume : 0;
       this.sfxBus.connect(this.master);
       this.musicBus = ctx.createGain();
-      this.musicBus.gain.value = this.musicOn ? 0.16 : 0;
+      this.musicBus.gain.value = this.musicOn ? MUSIC_LEVEL * this.musicVolume : 0;
       this.musicBus.connect(this.master);
       this.noiseBuffer = this.makeNoise(ctx);
       if (this.musicOn) this.startMusic();
@@ -58,16 +64,26 @@ export class AudioEngine {
     }
   }
 
-  setSfx(on: boolean): void {
-    this.sfxOn = on;
-    if (this.sfxBus && this.ctx) this.sfxBus.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.05);
+  /** Sound effects on or off, at a volume of 0..1. */
+  setSfx(on: boolean, volume = 1): void {
+    this.sfxVolume = clamp01(volume);
+    this.sfxOn = on && this.sfxVolume > 0;
+    if (this.sfxBus && this.ctx)
+      this.sfxBus.gain.setTargetAtTime(this.sfxOn ? this.sfxVolume : 0, this.ctx.currentTime, 0.05);
   }
 
-  setMusic(on: boolean): void {
-    this.musicOn = on;
+  /** Music on or off, at a volume of 0..1. */
+  setMusic(on: boolean, volume = 1): void {
+    this.musicVolume = clamp01(volume);
+    const next = on && this.musicVolume > 0;
+    this.musicOn = next;
     if (this.musicBus && this.ctx)
-      this.musicBus.gain.setTargetAtTime(on ? 0.16 : 0, this.ctx.currentTime, 0.3);
-    if (on) this.startMusic();
+      this.musicBus.gain.setTargetAtTime(
+        next ? MUSIC_LEVEL * this.musicVolume : 0,
+        this.ctx.currentTime,
+        0.3,
+      );
+    if (next) this.startMusic();
     else this.stopMusic();
   }
 

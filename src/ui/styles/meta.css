@@ -177,7 +177,9 @@
 
 .house-card__stop {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
 }
 
 .room-node {
@@ -246,17 +248,29 @@
   font-size: 20px;
 }
 
+.room-node__lock svg {
+  filter: none;
+}
+
 .room-node__stars {
-  position: absolute;
-  bottom: -10px;
-  left: 50%;
   display: flex;
-  transform: translateX(-50%);
+  gap: 1px;
+  padding: 1px 4px;
+  border-radius: var(--r-pill);
+  background: rgba(32, 38, 58, 0.08);
+}
+
+.room-node__stars.is-empty {
+  visibility: hidden;
 }
 
 .room-node__star {
   font-size: 13px;
-  color: rgba(32, 38, 58, 0.3);
+  color: rgba(32, 38, 58, 0.22);
+}
+
+.room-node__star svg {
+  filter: none;
 }
 
 .room-node__star.is-on {
@@ -314,36 +328,91 @@
   grid-template-columns: repeat(4, 1fr);
   gap: 8px;
   margin: 0 0 8px;
-  padding: 0;
+  /* Room for today's glow, which the scrolling panel body would otherwise clip. */
+  padding: 7px;
   list-style: none;
+}
+
+.daily__slot {
+  display: flex;
+  min-width: 0;
+}
+
+.daily__slot--big {
+  grid-column: span 2;
 }
 
 .daily__cell {
   position: relative;
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0;
+  min-width: 0;
   padding: 6px 2px 8px;
   border: 3px solid rgba(32, 38, 58, 0.15);
   border-radius: var(--r-md);
   background: #fff;
+  color: var(--s-textOnLight);
+  font: inherit;
   font-size: var(--fs-sm);
 }
 
-.daily__cell--big {
-  grid-column: span 2;
+.daily__slot--big .daily__cell {
   background: linear-gradient(180deg, #fff, var(--c-goldLight));
 }
 
+/* Today's card is a real button: it glows (no scaling, so the grid never jumps) and takes the gift. */
 .daily__cell.is-today {
   border-color: var(--c-gold);
-  box-shadow: 0 0 0 3px rgba(245, 184, 46, 0.45);
-  animation: node-pulse 1.6s ease-in-out infinite;
+  background: linear-gradient(180deg, #fffdf4, #ffeebd);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  animation: daily-glow 1.6s ease-in-out infinite;
 }
 
-.daily__cell.is-taken {
-  opacity: 0.55;
+.daily__cell.is-today:hover {
+  border-color: var(--c-goldDeep);
+}
+
+.daily__cell.is-today:active {
+  transform: translateY(2px);
+}
+
+.daily__cell.is-today:focus-visible {
+  outline: 4px solid var(--s-focus);
+  outline-offset: 2px;
+}
+
+.daily__cell.is-today .daily__icon {
+  animation: daily-bob 1.6s ease-in-out infinite;
+}
+
+@keyframes daily-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px rgba(245, 184, 46, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(245, 184, 46, 0.55);
+  }
+}
+
+@keyframes daily-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+/* Taken days fade their contents but keep the tick bright and inside the card. */
+.daily__cell.is-taken > :not(.daily__check) {
+  opacity: 0.45;
 }
 
 .daily__day {
@@ -361,15 +430,39 @@
   color: var(--c-cobalt);
 }
 
+/* A green stamp centred on the faded coin: clear, and never on top of the day's label. */
 .daily__check {
   position: absolute;
-  top: -8px;
-  right: -6px;
-  padding: 2px;
+  top: 21px;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-left: -15px;
+  border: 3px solid #fff;
   border-radius: 50%;
   background: var(--c-emerald);
   color: #fff;
-  font-size: 16px;
+  font-size: 18px;
+  box-shadow: 0 2px 0 var(--c-emeraldDeep);
+}
+
+.daily__check svg {
+  filter: none;
+}
+
+.daily__check.is-new {
+  animation: check-pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+@keyframes check-pop {
+  from {
+    transform: scale(0);
+  }
+  to {
+    transform: scale(1);
+  }
 }
 
 /* ---- Quests ------------------------------------------------------------------------------------- */
@@ -716,6 +809,56 @@
 
 .patterns li {
   scroll-snap-align: center;
+}
+
+/* Mouse dragging: no snapping mid-drag, and a grabbing hand. */
+.patterns.is-dragging {
+  scroll-snap-type: none;
+  cursor: grabbing;
+}
+
+.patterns.is-dragging .pattern-card {
+  cursor: grabbing;
+}
+
+.hscroll {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.hscroll > .patterns {
+  flex: 1;
+  min-width: 0;
+}
+
+.hscroll__arrow.btn {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  margin-top: -26px;
+  padding: 0;
+}
+
+.hscroll__arrow--prev.btn {
+  left: 4px;
+}
+
+.hscroll__arrow--next.btn {
+  right: 4px;
+}
+
+.hscroll__arrow--prev .icon {
+  transform: scaleX(-1);
+}
+
+.hscroll__arrow.btn:disabled {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .pattern-card {

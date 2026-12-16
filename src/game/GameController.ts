@@ -35,7 +35,21 @@ import { LevelSession } from './LevelSession';
 const ROOM_STAGE = { center: new THREE.Vector3(0, 0, -3.2), width: 6.8, depth: 5.8, maxScale: 1.7 };
 const BENCH_ORIGIN = new THREE.Vector3(0, -0.5, 0.5);
 const TAP_MAX_PX = 12;
-const TAP_MAX_MS = 400;
+/** Generous so that a slow mouse click still counts as a tap. */
+const TAP_MAX_MS = 900;
+/**
+ * A stroke must reach this far (CSS px) before it can cut. Shorter wobbles of a click would
+ * otherwise become a full cut in a random direction, since lines extend across the whole slab.
+ */
+const MIN_CUT_PX = 40;
+/** ...or travel this far in all (CSS px): a small closed loop around a pipe stays close to its start. */
+const MIN_CUT_TRAVEL_PX = 90;
+/**
+ * World height a carried tray piece travels at: above the room's floor, so it stays visible when
+ * it is carried over the room (the bench sits lower than the room).
+ */
+const DRAG_PLANE_Y = ROOM_STAGE.center.y + 0.6;
+const DRAG_GROW = 1.35;
 /** Minimum spacing between recorded finger samples, in piece units. */
 const SAMPLE_SPACING = 0.012;
 const FLIGHT_S = 0.5;
@@ -88,9 +102,24 @@ interface Stroke {
   readonly startY: number;
   readonly startTime: number;
   readonly downPiece: string | null;
+  /** 'cut' draws a line on the active piece; 'drag' carries a tray piece (drop it on the room to place it). */
+  readonly mode: 'cut' | 'drag';
   readonly samples: Vec2[];
   moved: boolean;
+  /** Furthest the pointer got from where it went down, in CSS px. */
+  reach: number;
+  /** Total distance the pointer travelled, in CSS px. */
+  travel: number;
+  lastX: number;
+  lastY: number;
+  /** Drag only: mesh position minus the pointer's bench point, in bench units. */
+  grab: THREE.Vector3 | null;
+  /** Drag only: the gap the carried piece would go into, shown while it is over the room. */
+  target: Placement | null;
 }
+
+/** Whether a stroke is a deliberate cut rather than the wobble of a click. */
+const longEnough = (s: Stroke): boolean => s.reach >= MIN_CUT_PX || s.travel >= MIN_CUT_TRAVEL_PX;
 
 const decompose = (m: THREE.Matrix4): { p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3 } => {
   const p = new THREE.Vector3();
@@ -159,6 +188,7 @@ export class GameController {
     this.listen('pointermove', (e) => this.onMove(e as PointerEvent));
     this.listen('pointerup', (e) => this.onUp(e as PointerEvent));
     this.listen('pointercancel', () => this.cancelStroke());
+    this.listen('pointerleave', () => this.setCursor(''));
   }
 
   /** Brings the first slabs in and captures the "before" picture. */
@@ -326,23 +356,44 @@ export class GameController {
     if (this.stroke || this.locked || this.finished || !e.isPrimary) return;
     const world = this.planePoint(e);
     const hit = world ? this.bench.pieceAt(world) : null;
+    // Touching a spare piece picks it up; anywhere else starts a cut line on the active piece.
+    const mode = hit && hit.id !== this.activeId ? 'drag' : 'cut';
     this.stroke = {
       pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
       startTime: performance.now(),
       downPiece: hit?.id ?? null,
+      mode,
       samples: [],
       moved: false,
+      reach: 0,
+      travel: 0,
+      lastX: e.clientX,
+      lastY: e.clientY,
+      grab: null,
+      target: null,
     };
     this.ctx.view.canvas.setPointerCapture(e.pointerId);
-    this.addSample(e);
+    if (mode === 'cut') this.addSample(e);
   }
 
   private onMove(e: PointerEvent): void {
     const s = this.stroke;
-    if (!s || e.pointerId !== s.pointerId) return;
-    if (Math.hypot(e.clientX - s.startX, e.clientY - s.startY) > TAP_MAX_PX) s.moved = true;
+    if (!s) {
+      if (e.pointerType === 'mouse') this.updateHoverCursor(e);
+      return;
+    }
+    if (e.pointerId !== s.pointerId) return;
+    s.reach = Math.max(s.reach, Math.hypot(e.clientX - s.startX, e.clientY - s.startY));
+    s.travel += Math.hypot(e.clientX - s.lastX, e.clientY - s.lastY);
+    s.lastX = e.clientX;
+    s.lastY = e.clientY;
+    if (s.reach > TAP_MAX_PX) s.moved = true;
+    if (s.mode === 'drag') {
+      if (s.moved) this.dragTo(s, e);
+      return;
+    }
     const events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [e];
     for (const ce of events.length > 0 ? events : [e]) this.addSample(ce);
     this.previewDirty = true;
@@ -351,7 +402,7 @@ export class GameController {
   private onUp(e: PointerEvent): void {
     const s = this.stroke;
     if (!s || e.pointerId !== s.pointerId) return;
-    this.addSample(e);
+    if (s.mode === 'cut') this.addSample(e);
     this.stroke = null;
     this.ctx.overlay.label(null);
     this.cutLine.hide();
@@ -362,15 +413,101 @@ export class GameController {
       void this.onTap(s.downPiece);
       return;
     }
+    if (s.mode === 'drag') {
+      void this.drop(s, e);
+      return;
+    }
+    // A short wobble is neither a tap nor a cut: ignore it rather than cut in a random direction.
+    if (!longEnough(s)) return;
     void this.commitCut(s.samples);
   }
 
   private cancelStroke(): void {
+    const s = this.stroke;
     this.stroke = null;
     this.cutLine.hide();
     this.ctx.overlay.label(null);
     this.room.highlightSlot(null);
     this.previewKey = '';
+    if (s?.mode === 'drag' && s.grab && !this.disposed) void this.arrangeBench(0.25);
+  }
+
+  /** Mouse only: a hand over spare pieces, a crosshair over the active one. */
+  private updateHoverCursor(e: PointerEvent): void {
+    if (this.locked || this.finished) {
+      this.setCursor('');
+      return;
+    }
+    const world = this.planePoint(e);
+    const hit = world ? this.bench.pieceAt(world) : null;
+    this.setCursor(!hit ? '' : hit.id === this.activeId ? 'crosshair' : 'grab');
+  }
+
+  private setCursor(value: string): void {
+    const style = this.ctx.view.canvas.style;
+    if (style.cursor !== value) style.cursor = value;
+  }
+
+  /** Keeps a carried tray piece under the pointer, lifted and a little bigger. */
+  private dragTo(s: Stroke, e: PointerEvent): void {
+    const id = s.downPiece;
+    if (!id) return;
+    const mesh = this.meshes.get(id);
+    const world = SceneView.intersectY(this.ctx.view.ray(e.clientX, e.clientY), DRAG_PLANE_Y);
+    if (!mesh || !world) return;
+    const local = this.bench.group.worldToLocal(world.clone());
+    if (!s.grab) {
+      this.ctx.view.animator.cancel(mesh);
+      const frame = this.bench.frameOf(id);
+      const scale = (frame?.scale ?? mesh.scale.x) * DRAG_GROW;
+      mesh.scale.setScalar(scale);
+      mesh.setWorldScale(scale * this.bench.group.scale.x);
+      mesh.updateMatrixWorld(true);
+      // Hold the piece by its middle so it does not jump when it grows.
+      const center = this.bench.pieceToWorld(mesh, boundsCenter(shapeBounds(mesh.shape)));
+      s.grab = mesh.position.clone().sub(this.bench.group.worldToLocal(center)).setY(0);
+      this.ctx.audio.pick();
+      this.ctx.haptics.play('select');
+      this.setCursor('grabbing');
+      s.target = this.session.previewPlace(id);
+    }
+    mesh.position.copy(local).add(s.grab);
+    const grade = s.target ? gradeFit(s.target.score) : null;
+    const over = e.clientY < this.benchTopClientY();
+    if (over && s.target && (grade === 'perfect' || grade === 'good')) {
+      this.room.highlightSlot(s.target.targetId, theme().cutLine[grade]);
+    } else {
+      this.room.highlightSlot(null);
+    }
+  }
+
+  /** Released a carried piece: over the room it tries to go into a gap, elsewhere it becomes active. */
+  private async drop(s: Stroke, e: PointerEvent): Promise<void> {
+    const id = s.downPiece;
+    this.setCursor('');
+    if (!id || !this.session.piece(id)) {
+      await this.arrangeBench(0.25);
+      return;
+    }
+    if (e.clientY >= this.benchTopClientY()) {
+      await this.select(id);
+      return;
+    }
+    this.activeId = id;
+    const events = this.session.place(id);
+    if (events.length === 0) {
+      this.reject(t('reject.noFit'));
+      await this.arrangeBench(0.3);
+      this.emitHud();
+      return;
+    }
+    await this.play(events);
+  }
+
+  /** Screen y of the bench's back edge: drops above it land on the room. */
+  private benchTopClientY(): number {
+    const ys = this.bench.framePoints().map((p) => this.ctx.view.toClient(p).y);
+    return Math.min(...ys);
   }
 
   private addSample(e: PointerEvent): void {
@@ -454,7 +591,7 @@ export class GameController {
   private updatePreview(s: Stroke): void {
     const id = this.activeId;
     const mesh = id ? this.meshes.get(id) : undefined;
-    if (!id || !mesh || s.samples.length < 2 || !s.moved) return;
+    if (!id || !mesh || s.samples.length < 2 || !longEnough(s)) return;
     const cut = this.session.interpret(id, this.tool, s.samples);
     if (!cut) {
       const raw = [s.samples[0], s.samples[s.samples.length - 1]];

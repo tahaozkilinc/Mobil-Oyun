@@ -20,7 +20,7 @@ import { patternPreview } from '../../render/patterns';
 import { RoomView } from '../../render/roomView';
 import { productName } from '../presenters';
 import { PRODUCTS } from '../../services/purchases';
-import { button, icon, segmented, toast } from '../components';
+import { button, horizontalScroller, icon, segmented, toast } from '../components';
 import { h } from '../dom';
 import { layout } from '../tokens';
 
@@ -79,7 +79,10 @@ export class MyHomeScreen implements Screen {
           attrs: { type: 'button', 'aria-label': t(`pattern.${def.id}` as MessageKey) },
           on: { click: () => this.select(def.id) },
         },
-        h('img', { class: 'pattern-card__img', attrs: { src: patternPreview(def.id, 120), alt: '' } }),
+        h('img', {
+          class: 'pattern-card__img',
+          attrs: { src: patternPreview(def.id, 120), alt: '', draggable: 'false' },
+        }),
         h('span', { class: 'pattern-card__name', text: t(`pattern.${def.id}` as MessageKey) }),
         h('span', { class: 'pattern-card__tag' }),
       );
@@ -109,7 +112,7 @@ export class MyHomeScreen implements Screen {
         h('div', { class: 'coin-chip' }, icon('coin', 'coin-chip__icon'), this.coinText),
       ),
       h('div', { class: 'myhome__tabs' }, tabs),
-      h('div', { class: 'myhome__panel' }, this.actions, strip),
+      h('div', { class: 'myhome__panel' }, this.actions, horizontalScroller(strip)),
     );
     app.ui.appendChild(this.root);
     app.view.sway = 0;
