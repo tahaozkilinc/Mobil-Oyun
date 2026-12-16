@@ -1,12 +1,13 @@
 {
   "name": "fayans-ustasi",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Fayans Ustasi - tek parmakla oynanan, cevrimdisi calisan fayans kesme ve dosseme oyunu.",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:store": "tsc --noEmit && vite build --mode store",
     "preview": "vite preview --port 4173 --strictPort",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
@@ -16,12 +17,16 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test --trace off",
     "levels": "tsx scripts/generate-levels.ts",
-    "levels:verify": "tsx scripts/verify-levels.ts"
+    "levels:verify": "tsx scripts/verify-levels.ts",
+    "android:sync": "npm run build:store && cap sync android",
+    "android:bundle": "npm run android:sync && cd android && ./gradlew bundleRelease",
+    "android:apk": "npm run android:sync && cd android && ./gradlew assembleRelease"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.0",
     "@capacitor/app": "^9.0.2",
     "@capacitor/core": "^9.2.0",
     "@capacitor/haptics": "^9.0.0",
@@ -31,6 +36,7 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
     "@capacitor/cli": "^9.2.0",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.63.0",
