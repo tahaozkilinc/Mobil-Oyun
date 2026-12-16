@@ -91,3 +91,28 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+.boot-error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px 28px;
+  text-align: center;
+}
+
+.boot-error h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: var(--w-heavy, 800);
+  line-height: 1.1;
+}
+
+.boot-error p {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.45;
+  opacity: 0.92;
+}
