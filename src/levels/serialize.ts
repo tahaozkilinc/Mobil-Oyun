@@ -50,7 +50,11 @@ export function serializeLevel(level: LevelDef): unknown {
       gridOrigin: flatVec(level.room.gridOrigin),
       bounds: level.room.bounds,
     },
-    tiles: level.tiles.map((t) => ({ shape: flatShape(t.shape), cellOrigin: flatVec(t.cellOrigin) })),
+    tiles: level.tiles.map((t) =>
+      t.accent
+        ? { shape: flatShape(t.shape), cellOrigin: flatVec(t.cellOrigin), accent: true }
+        : { shape: flatShape(t.shape), cellOrigin: flatVec(t.cellOrigin) },
+    ),
     slots: level.slots.map((s) => ({ ...s, shape: flatShape(s.shape), cellOrigin: flatVec(s.cellOrigin) })),
     slabs: level.slabs.map((s) => ({ ...s, shape: flatShape(s.shape) })),
   };
@@ -65,7 +69,7 @@ interface FlatLevel extends Omit<LevelDef, 'room' | 'tiles' | 'slots' | 'slabs'>
     gridOrigin: [number, number];
     bounds: RoomGeometry['bounds'];
   };
-  tiles: { shape: FlatShape; cellOrigin: [number, number] }[];
+  tiles: { shape: FlatShape; cellOrigin: [number, number]; accent?: boolean }[];
   slots: (Omit<SlotDef, 'shape' | 'cellOrigin'> & { shape: FlatShape; cellOrigin: [number, number] })[];
   slabs: (Omit<SlabDef, 'shape'> & { shape: FlatShape })[];
 }
@@ -86,10 +90,11 @@ export function deserializeLevel(raw: unknown): LevelDef {
     gridOrigin: readVec(flat.room.gridOrigin),
     bounds: flat.room.bounds,
   };
-  const tiles: TileDef[] = flat.tiles.map((t) => ({
-    shape: readShape(t.shape),
-    cellOrigin: readVec(t.cellOrigin),
-  }));
+  const tiles: TileDef[] = flat.tiles.map((t) =>
+    t.accent
+      ? { shape: readShape(t.shape), cellOrigin: readVec(t.cellOrigin), accent: true }
+      : { shape: readShape(t.shape), cellOrigin: readVec(t.cellOrigin) },
+  );
   const slots: SlotDef[] = flat.slots.map((s) => ({
     ...s,
     shape: readShape(s.shape),

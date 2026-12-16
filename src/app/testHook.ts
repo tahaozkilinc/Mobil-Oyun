@@ -39,6 +39,9 @@ export function installTestHook(app: App): void {
         samples: first?.samples ?? [],
       };
     },
+    hint: (): Promise<boolean> => level()?.game.hint() ?? Promise.resolve(false),
+    hintActive: (): boolean => level()?.game.hintActive ?? false,
+    game: () => level()?.game ?? null,
     // GameController.setTool ignores tools the level does not offer.
     setTool: (tool: string): void => level()?.game.setTool(tool as ToolId),
     localToClient: (pieceId: string, p: Vec2): { x: number; y: number } | null =>

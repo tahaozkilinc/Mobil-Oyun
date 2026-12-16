@@ -44,6 +44,8 @@ export interface SceneTheme {
     readonly perfect: string;
     readonly good: string;
     readonly miss: string;
+    /** A stroke the smart magnet locked onto a useful cut that does not finish a piece yet. */
+    readonly guide: string;
   };
   /** Particle colours sprayed along a fresh cut, per tool (dust, sparks, water, laser glow). */
   readonly cutFx: Readonly<Record<ToolId, readonly string[]>>;
@@ -89,7 +91,13 @@ export const DEFAULT_THEME: SceneTheme = {
     garden: { wall: '#e6f1da', trim: palette.emeraldDeep, tile: '#fff' },
   },
   bench: { top: palette.wood, edge: palette.woodDeep, mat: '#2f6f5e', ruler: '#20263a' },
-  cutLine: { idle: '#ffffff', perfect: palette.gold, good: palette.emeraldLight, miss: palette.orangeLight },
+  cutLine: {
+    idle: '#ffffff',
+    perfect: palette.gold,
+    good: palette.emeraldLight,
+    miss: palette.orangeLight,
+    guide: palette.turquoiseLight,
+  },
   cutFx: {
     glassCutter: ['#ffffff', '#dfe9f2', '#f3ede2'],
     wetSaw: ['#9fdcf0', '#e5f6fb', '#d8cfbf'],

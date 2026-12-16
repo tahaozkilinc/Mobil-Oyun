@@ -59,6 +59,7 @@ export const en: Messages = {
   'reject.invalid': 'That line does not split the slab',
   'reject.toolCannot': 'This tool can not make that cut',
   'reject.unknownPiece': 'Pick a slab first',
+  'reject.tooBig': 'The piece is bigger than the gap. Trim the edge that sticks out!',
   'reject.noFit': 'This piece does not fit anywhere yet',
 
   'scrap.player': 'Off to the scrap pile',
@@ -76,6 +77,9 @@ export const en: Messages = {
   'hint.none': 'No suggestion right now, pick a piece and try',
   'hint.left': '{n} hints',
   'hint.more': 'Hint (ad)',
+  'hint.cuts': 'Follow the numbered gold lines: {n} to cut.',
+  'hint.bought': 'Hint bought for {n} coins.',
+  'hint.poor': 'A hint costs {n} coins. Tile a few more rooms to earn them!',
   'hint.empty': 'No hints left. The daily gift brings new ones.',
   'extraCuts.offer': '+2 cuts (ad)',
 
@@ -145,6 +149,17 @@ export const en: Messages = {
   'intro.grinder.body': 'Draw a curve to trace pool and centre stone edges in one go.',
   'intro.laser.title': 'Laser',
   'intro.laser.body': 'Draw a closed shape inside the piece: a pipe hole in one go.',
+  'intro.diagonal.title': 'Diagonal cut',
+  'intro.diagonal.body':
+    'Here the tiles are split corner to corner. Cut the slab diagonally: one cut makes two triangles and both fly into their gaps!',
+  'intro.octagon.title': 'Octagon tile',
+  'intro.octagon.body':
+    'For an octagon, cut all four corners of the slab diagonally. Each cut makes the piece a little rounder. The hint shows the cut lines in order.',
+  'intro.cabochon.title': 'Rounded corners',
+  'intro.cabochon.body':
+    'Use the grinder to scoop a curve out of each corner. After four curves the tile sits snugly between the round insets.',
+  'intro.square.title': 'Square tile',
+  'intro.square.body': 'One tile for every gap.',
   'intro.gotIt': 'Got it',
 
   'room.bathroom': 'Bathroom',
@@ -185,9 +200,9 @@ export const en: Messages = {
   'product.starterPack': 'Starter pack',
   'product.starterPack.desc': '500 coins, 5 hints and the Kilim pattern.',
   'product.packAnatolia': 'Anatolian patterns',
-  'product.packAnatolia.desc': 'Iznik tulip, Seljuk star and kilim patterns.',
+  'product.packAnatolia.desc': 'Iznik tulip, Seljuk star, kilim, Kutahya and Moroccan star patterns.',
   'product.packModern': 'Modern patterns',
-  'product.packModern.desc': 'Art deco, Scandinavian and terrazzo patterns.',
+  'product.packModern.desc': 'Art deco, Scandinavian, terrazzo, Aegean and Lisbon patterns.',
 
   'coins.gained': '+{n} coins',
 
@@ -259,6 +274,7 @@ export const en: Messages = {
   'workshop.again': 'New run',
   'workshop.streakKept': 'Streak goes on: x{n}',
 
+  'myHome.locked': "My home opens after level {n}. Finish the first customer's house, then it is your turn!",
   'myHome.title': 'My home',
   'myHome.apply': 'Tile it',
   'myHome.applied': 'The new pattern looks great!',
@@ -283,4 +299,13 @@ export const en: Messages = {
   'pattern.scandi': 'Scandi',
   'pattern.terrazzo': 'Terrazzo',
   'pattern.hexagon': 'Hexagon',
+  'pattern.marble': 'Marble',
+  'pattern.mosaic': 'Glass mosaic',
+  'pattern.kutahya': 'Kutahya carnation',
+  'pattern.zellige': 'Moroccan star',
+  'pattern.cementRose': 'Cement tile',
+  'pattern.azulejo': 'Lisbon blue',
+  'pattern.wave': 'Aegean wave',
+  'pattern.lemon': 'Lemon grove',
+  'pattern.herringbone': 'Herringbone',
 };

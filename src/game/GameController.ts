@@ -3,16 +3,16 @@ import type { AudioEngine } from '../audio/AudioEngine';
 import type { Bounds } from '../geometry/bounds';
 import { boundsCenter } from '../geometry/bounds';
 import type { Placement } from '../geometry/fit';
-import { gradeFit } from '../geometry/fit';
+import { isOversize, placementGrade } from '../geometry/fit';
 import type { InterpretedCut } from '../geometry/gestures/types';
-import { shapeBounds, shapeCentroid } from '../geometry/shape';
+import { pointInShape, shapeBounds, shapeCentroid } from '../geometry/shape';
 import type { AssistSettings } from '../geometry/snap';
 import { pointSegmentDistance } from '../geometry/segment';
 import type { Vec2 } from '../geometry/vec';
 import { distance, rotateQuarter } from '../geometry/vec';
 import { t } from '../i18n';
-import type { SolverStep } from '../levels/solver';
-import { solveSession } from '../levels/solver';
+import type { SolverCut, SolverStep } from '../levels/solver';
+import { guideItemsFor, solveSession } from '../levels/solver';
 import type { LevelDef, SlotDef, ToolId } from '../levels/types';
 import type { PatternId } from '../meta/patterns';
 import { ease, hop } from '../render/anim';
@@ -21,12 +21,15 @@ import { activeFrame, BenchView } from '../render/benchView';
 import { CatView } from '../render/catView';
 import type { CutLineTone } from '../render/cutLine';
 import { CutLine } from '../render/cutLine';
+import { HintGuide } from '../render/hintGuide';
 import { PieceMesh } from '../render/pieceMesh';
 import { RoomView } from '../render/roomView';
 import { SceneView } from '../render/SceneView';
 import { theme } from '../render/theme';
 import { sweepUniforms } from '../render/toonMaterial';
 import type { HapticsService } from '../services/haptics';
+import type { GuideCut } from './guides';
+import { nearestGuide, pathMiddle, sameCut } from './guides';
 import type { LevelResult } from './scoring';
 import { computeResult } from './scoring';
 import type { CutRejection, PieceState, SessionEvent } from './LevelSession';
@@ -42,9 +45,9 @@ const TAP_MAX_MS = 900;
  * A stroke must reach this far (CSS px) before it can cut. Shorter wobbles of a click would
  * otherwise become a full cut in a random direction, since lines extend across the whole slab.
  */
-const MIN_CUT_PX = 40;
+const MIN_CUT_PX = 24;
 /** ...or travel this far in all (CSS px): a small closed loop around a pipe stays close to its start. */
-const MIN_CUT_TRAVEL_PX = 90;
+const MIN_CUT_TRAVEL_PX = 40;
 /**
  * World height a carried tray piece travels at: above the room's floor, so it stays visible when
  * it is carried over the room (the bench sits lower than the room).
@@ -56,7 +59,8 @@ const SAMPLE_SPACING = 0.012;
 const FLIGHT_S = 0.5;
 const FLIGHT_HOP = 1.3;
 const CUT_SPLIT = 0.05;
-const HINT_SHOW_S = 3.2;
+/** The smart magnet pulls a stroke this close (tile units) onto the cut the hint shows, whatever the assist level. */
+const HINT_SNAP = 0.22;
 const CAT_SIT_S = 6;
 const CAT_AWAY_S = 3.5;
 const CM_PER_UNIT = 30;
@@ -142,7 +146,13 @@ export class GameController {
   private readonly meshes = new Map<string, PieceMesh>();
   private readonly slabBounds = new Map<string, Bounds>();
   private readonly cutLine = new CutLine();
-  private readonly hintLine = new CutLine(0.11);
+  private readonly hintGuide = new HintGuide();
+  /** The hint being followed: the gap, the piece to cut and the cuts still to make, in order. */
+  private hintPlan: { slotId: string; slabId: string; pieceId: string; cuts: SolverCut[] } | null = null;
+  /** Clean cuts the active piece could take towards an open gap (smart magnet), cached per piece. */
+  private guideCache: { key: string; guides: GuideCut[] } | null = null;
+  /** Gap the current stroke is snapped towards, for the live preview. */
+  private strokeGuide: GuideCut | null = null;
   private readonly cat: CatView | null;
   private activeId: string | null = null;
   private stroke: Stroke | null = null;
@@ -154,7 +164,6 @@ export class GameController {
   private before: string | null = null;
   private maxCombo = 0;
   private readonly startedAt = performance.now();
-  private hintTimer: ReturnType<typeof setTimeout> | null = null;
   private catTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly unsubscribeFrame: () => void;
   private readonly listeners: [string, EventListener][] = [];
@@ -273,26 +282,32 @@ export class GameController {
     return result.solved ? (result.steps[0] ?? null) : null;
   }
 
-  /** Shows the master's suggestion: selects the right piece and draws a golden ghost line. */
+  /**
+   * Shows the master's suggestion: selects the right piece, lights its gap and draws every cut it
+   * still needs on the piece, numbered and traced. The guide stays until the gap is filled, moving
+   * on to the next cut after each one the player makes.
+   */
   async hint(): Promise<boolean> {
     if (this.locked || this.finished) return false;
     this.ctx.overlay.toast(t('hint.thinking'));
     await new Promise((r) => setTimeout(r, 30));
     const step = this.nextStep();
-    if (!step) {
+    const piece = step ? this.session.piece(step.pieceId) : undefined;
+    if (!step || !piece) {
       this.ctx.overlay.toast(t('hint.none'), 'warn');
       return false;
     }
-    if (step.pieceId !== this.activeId && this.session.piece(step.pieceId)) await this.select(step.pieceId);
-    const slotCenter = this.room.slotCenter(step.slotId);
-    this.room.highlightSlot(step.slotId, theme().cutLine.perfect);
-    const mesh = this.activeId ? this.meshes.get(this.activeId) : undefined;
-    if (mesh && step.cuts.length > 0) {
-      this.hintLine.show(mesh, step.cuts[0].cut.preview, mesh.height, mesh.scale.x, 'perfect');
-    } else if (mesh) {
-      void this.pulse(mesh);
+    this.hintPlan = { slotId: step.slotId, slabId: piece.slabId, pieceId: piece.id, cuts: [...step.cuts] };
+    if (step.pieceId !== this.activeId) await this.select(step.pieceId, true);
+    this.showHint();
+    const mesh = this.meshes.get(step.pieceId);
+    if (step.cuts.length === 0) {
+      if (mesh) void this.pulse(mesh);
       this.ctx.overlay.toast(t('action.place'), 'good');
+    } else {
+      this.ctx.overlay.toast(t('hint.cuts', { n: step.cuts.length }), 'good');
     }
+    const slotCenter = this.room.slotCenter(step.slotId);
     if (slotCenter) {
       this.ctx.view.particles.burst({
         at: slotCenter,
@@ -303,12 +318,100 @@ export class GameController {
         life: [0.5, 0.9],
       });
     }
-    if (this.hintTimer) clearTimeout(this.hintTimer);
-    this.hintTimer = setTimeout(() => {
-      this.hintLine.hide();
-      this.room.highlightSlot(null);
-    }, HINT_SHOW_S * 1000);
     return true;
+  }
+
+  /** Whether a hint guide is being followed (used by the autoplay test). */
+  get hintActive(): boolean {
+    return this.hintPlan !== null;
+  }
+
+  private showHint(): void {
+    const plan = this.hintPlan;
+    if (!plan) return;
+    this.room.highlightSlot(plan.slotId, theme().cutLine.perfect);
+    const mesh = this.meshes.get(plan.pieceId);
+    if (!mesh || plan.cuts.length === 0) {
+      this.hintGuide.hide();
+      return;
+    }
+    this.hintGuide.show(
+      mesh,
+      plan.cuts.map((c) => c.cut.preview),
+      mesh.height,
+      mesh.scale.x,
+    );
+  }
+
+  private clearHint(): void {
+    if (!this.hintPlan) return;
+    this.hintPlan = null;
+    this.hintGuide.hide();
+    this.room.highlightSlot(null);
+  }
+
+  /** Drops the hint once its gap is filled or its piece is gone; otherwise redraws it in place. */
+  private syncHint(): void {
+    const plan = this.hintPlan;
+    if (!plan) return;
+    if (this.session.fills.has(plan.slotId) || !this.session.piece(plan.pieceId)) this.clearHint();
+    else this.showHint();
+  }
+
+  /** After a cut: if it was the hinted one, point the guide at the next cut on the piece that holds the gap. */
+  private async advanceHint(made: InterpretedCut): Promise<void> {
+    const plan = this.hintPlan;
+    if (!plan) return;
+    const [next, ...rest] = plan.cuts;
+    if (this.session.fills.has(plan.slotId) || !next || rest.length === 0 || !sameCut(next.cut, made, 0.03)) {
+      this.clearHint();
+      return;
+    }
+    const probe = pathMiddle(rest[0].cut.preview);
+    const holder = this.session.bench.find((p) => p.slabId === plan.slabId && pointInShape(probe, p.shape));
+    if (!holder) {
+      this.clearHint();
+      return;
+    }
+    this.hintPlan = { ...plan, pieceId: holder.id, cuts: rest };
+    if (holder.id !== this.activeId) await this.select(holder.id, true);
+    this.showHint();
+  }
+
+  /** Lights the hinted gap again after a preview or a drag used the highlight. */
+  private restoreHighlight(): void {
+    if (this.hintPlan) this.room.highlightSlot(this.hintPlan.slotId, theme().cutLine.perfect);
+    else this.room.highlightSlot(null);
+  }
+
+  /** Clean cuts that would move the piece towards an open gap; the hinted cut comes first. */
+  private guidesFor(pieceId: string): GuideCut[] {
+    const key = `${pieceId}|${this.tool}|${this.session.fills.size}|${this.session.blockedSlotId ?? ''}`;
+    if (this.guideCache?.key !== key) {
+      const guides: GuideCut[] = [];
+      for (const g of guideItemsFor(this.session, pieceId)) {
+        const cut = this.session.interpret(pieceId, this.tool, g.samples);
+        if (cut) guides.push({ slotId: g.slotId, cut });
+      }
+      this.guideCache = { key, guides };
+    }
+    return this.guideCache.guides;
+  }
+
+  /**
+   * Smart magnet: a stroke close to a useful clean cut becomes exactly that cut. The pull grows
+   * with the assist level, and is strongest towards the cut the hint is showing.
+   */
+  private snapToGuide(pieceId: string, cut: InterpretedCut): { cut: InterpretedCut; guide: GuideCut | null } {
+    const plan = this.hintPlan;
+    const hinted = plan && plan.pieceId === pieceId ? plan.cuts[0] : undefined;
+    if (hinted && sameCut(hinted.cut, cut, Math.max(HINT_SNAP, this.session.assist.magnetRadius))) {
+      return { cut: hinted.cut, guide: { slotId: plan?.slotId ?? '', cut: hinted.cut } };
+    }
+    const radius = this.session.assist.magnetRadius;
+    if (radius <= 0) return { cut, guide: null };
+    const guide = nearestGuide(cut, this.guidesFor(pieceId), radius);
+    return guide ? { cut: guide.cut, guide } : { cut, guide: null };
   }
 
   /** Client (CSS px) position of a point in a piece's frame; used by the autoplay test. */
@@ -329,14 +432,13 @@ export class GameController {
     this.disposed = true;
     this.unsubscribeFrame();
     for (const [name, fn] of this.listeners) this.ctx.view.canvas.removeEventListener(name, fn);
-    if (this.hintTimer) clearTimeout(this.hintTimer);
     if (this.catTimer) clearTimeout(this.catTimer);
     this.ctx.view.animator.cancel();
     this.ctx.overlay.label(null);
     for (const mesh of this.meshes.values()) mesh.dispose();
     this.meshes.clear();
     this.cutLine.dispose();
-    this.hintLine.dispose();
+    this.hintGuide.dispose();
     this.cat?.dispose();
     this.room.dispose();
     this.bench.dispose();
@@ -410,9 +512,10 @@ export class GameController {
     if (!s || e.pointerId !== s.pointerId) return;
     if (s.mode === 'cut') this.addSample(e);
     this.stroke = null;
+    this.strokeGuide = null;
     this.ctx.overlay.label(null);
     this.cutLine.hide();
-    this.room.highlightSlot(null);
+    this.restoreHighlight();
     this.previewKey = '';
     const isTap = !s.moved && performance.now() - s.startTime < TAP_MAX_MS;
     if (isTap) {
@@ -431,9 +534,10 @@ export class GameController {
   private cancelStroke(): void {
     const s = this.stroke;
     this.stroke = null;
+    this.strokeGuide = null;
     this.cutLine.hide();
     this.ctx.overlay.label(null);
-    this.room.highlightSlot(null);
+    this.restoreHighlight();
     this.previewKey = '';
     if (s?.mode === 'drag' && s.grab && !this.disposed) void this.arrangeBench(0.25);
   }
@@ -455,12 +559,12 @@ export class GameController {
     if (id === this.hoverId) return;
     this.hoverId = id;
     const target = id ? this.session.previewPlace(id) : null;
-    const grade = target ? gradeFit(target.score) : null;
+    const grade = target ? placementGrade(target) : null;
     if (target && (grade === 'perfect' || grade === 'good')) {
       this.room.highlightSlot(target.targetId, theme().cutLine[grade]);
       this.hoverLit = true;
     } else if (this.hoverLit) {
-      this.room.highlightSlot(null);
+      this.restoreHighlight();
       this.hoverLit = false;
     }
   }
@@ -497,12 +601,12 @@ export class GameController {
       s.target = this.session.previewPlace(id);
     }
     mesh.position.copy(local).add(s.grab);
-    const grade = s.target ? gradeFit(s.target.score) : null;
+    const grade = s.target ? placementGrade(s.target) : null;
     const over = e.clientY < this.benchTopClientY();
     if (over && s.target && (grade === 'perfect' || grade === 'good')) {
       this.room.highlightSlot(s.target.targetId, theme().cutLine[grade]);
     } else {
-      this.room.highlightSlot(null);
+      this.restoreHighlight();
     }
   }
 
@@ -554,7 +658,8 @@ export class GameController {
     }
     const events = this.session.place(pieceId);
     if (events.length === 0) {
-      this.reject(t('reject.noFit'));
+      const fit = this.session.previewPlace(pieceId);
+      this.reject(t(fit && isOversize(fit) ? 'reject.tooBig' : 'reject.noFit'));
       const mesh = this.meshes.get(pieceId);
       if (mesh) void this.shake(mesh);
       return;
@@ -562,14 +667,17 @@ export class GameController {
     await this.play(events);
   }
 
-  private async select(pieceId: string): Promise<void> {
+  /** Makes a piece the active one; choosing another piece by hand drops a running hint. */
+  private async select(pieceId: string, keepHint = false): Promise<void> {
     if (!this.session.piece(pieceId)) return;
     this.activeId = pieceId;
     this.ctx.audio.pick();
     this.ctx.haptics.play('select');
-    this.hintLine.hide();
+    if (!keepHint && this.hintPlan && this.hintPlan.pieceId !== pieceId) this.clearHint();
+    this.hintGuide.hide();
     await this.arrangeBench(0.26);
     this.emitHud();
+    if (!keepHint) this.syncHint();
   }
 
   private async commitCut(samples: readonly Vec2[]): Promise<void> {
@@ -580,18 +688,19 @@ export class GameController {
       this.rejectCut(rejection);
       return;
     }
-    const cut = this.session.interpret(id, this.tool, samples);
-    if (!cut) {
+    const rough = this.session.interpret(id, this.tool, samples);
+    if (!rough) {
       this.rejectCut('invalid');
       return;
     }
+    const { cut } = this.snapToGuide(id, rough);
     const result = this.session.cut(id, cut, this.tool);
     if (!result.ok) {
       this.rejectCut(result.reason);
       return;
     }
-    this.hintLine.hide();
-    await this.play(result.events);
+    this.hintGuide.hide();
+    await this.play(result.events, cut);
   }
 
   private rejectCut(reason: CutRejection): void {
@@ -608,6 +717,7 @@ export class GameController {
 
   private frame(dt: number): void {
     this.cat?.update(dt);
+    this.hintGuide.update(dt);
     if (!this.previewDirty || !this.stroke) return;
     this.previewDirty = false;
     this.updatePreview(this.stroke);
@@ -617,15 +727,19 @@ export class GameController {
     const id = this.activeId;
     const mesh = id ? this.meshes.get(id) : undefined;
     if (!id || !mesh || s.samples.length < 2 || !longEnough(s)) return;
-    const cut = this.session.interpret(id, this.tool, s.samples);
-    if (!cut) {
+    const rough = this.session.interpret(id, this.tool, s.samples);
+    if (!rough) {
       const raw = [s.samples[0], s.samples[s.samples.length - 1]];
       this.cutLine.show(mesh, raw, mesh.height, mesh.scale.x, 'miss');
-      this.room.highlightSlot(null);
+      this.restoreHighlight();
+      this.strokeGuide = null;
       this.previewKey = '';
       this.showLabel(mesh, s.samples[s.samples.length - 1], null, null);
       return;
     }
+    const { cut, guide } = this.snapToGuide(id, rough);
+    if (guide && !this.strokeGuide) this.ctx.haptics.play('select');
+    this.strokeGuide = guide;
     const key = cut.path.points.map((p) => `${p.x.toFixed(4)},${p.y.toFixed(4)}`).join(';');
     if (key === this.previewKey) {
       this.showLabel(mesh, s.samples[s.samples.length - 1], cut, null, true);
@@ -635,11 +749,22 @@ export class GameController {
     const preview = this.session.previewCut(id, cut);
     let best: Placement | null = null;
     for (const p of preview?.placements ?? []) if (p && (!best || p.score > best.score)) best = p;
-    const grade = best ? gradeFit(best.score) : null;
+    const grade = best ? placementGrade(best) : null;
+    // A cut on a guide line is right even when the piece is not finished yet (an octagon's first corner).
     const tone: CutLineTone =
-      grade === 'perfect' ? 'perfect' : grade === 'good' ? 'good' : grade === 'miss' ? 'miss' : 'idle';
+      grade === 'perfect'
+        ? 'perfect'
+        : grade === 'good'
+          ? 'good'
+          : guide
+            ? 'guide'
+            : grade === 'miss'
+              ? 'miss'
+              : 'idle';
     this.cutLine.show(mesh, cut.preview, mesh.height, mesh.scale.x, tone);
-    this.room.highlightSlot(best && grade ? best.targetId : null, theme().cutLine[tone]);
+    const lit = best && (grade === 'perfect' || grade === 'good') ? best.targetId : (guide?.slotId ?? null);
+    if (lit) this.room.highlightSlot(lit, theme().cutLine[tone]);
+    else this.restoreHighlight();
     this.lastPreviewScore = best?.score ?? null;
     this.showLabel(mesh, s.samples[s.samples.length - 1], cut, best?.score ?? null);
   }
@@ -667,7 +792,8 @@ export class GameController {
 
   // ---- Event playback ---------------------------------------------------------------------------
 
-  private async play(events: readonly SessionEvent[]): Promise<void> {
+  /** Plays session events back; `cut` is the cut that caused them, so a running hint can move on. */
+  private async play(events: readonly SessionEvent[], cut?: InterpretedCut): Promise<void> {
     if (events.length === 0) return;
     this.locked = true;
     this.emitHud();
@@ -711,6 +837,8 @@ export class GameController {
     if (this.disposed) return;
     this.locked = false;
     this.maxCombo = Math.max(this.maxCombo, this.session.combo);
+    if (cut) await this.advanceHint(cut);
+    else this.syncHint();
     this.emitHud();
     if (completed) await this.finale();
     else if (outOfMaterial) this.ctx.onOutOfMaterial();

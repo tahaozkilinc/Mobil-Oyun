@@ -174,6 +174,7 @@ export function createCutLineMaterial(color: THREE.ColorRepresentation): FxMater
       uTime: timeUniform,
     },
     transparent: true,
+    side: THREE.DoubleSide,
     depthWrite: false,
     depthTest: false,
   }) as FxMaterial;

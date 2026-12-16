@@ -27,6 +27,13 @@ export function gradeFit(score: number): FitGrade | null {
   return null;
 }
 
+/**
+ * A piece that covers its whole gap but still sticks out is unfinished: grout can fill a small gap,
+ * it cannot hide an overhang. Such a piece stays on the bench for its next cut instead of being
+ * graded, so a shape that takes several cuts (an octagon, a rounded corner) is never grabbed early.
+ */
+export const OVERSIZE_COVERAGE = 0.995;
+
 export interface FitTarget {
   readonly id: string;
   readonly shape: Shape;
@@ -131,6 +138,13 @@ function refine(pieceArea: number, rotated: Shape, target: FitTarget, start: Can
   }
   return best;
 }
+
+export const isOversize = (fit: FitScore): boolean =>
+  fit.coverage >= OVERSIZE_COVERAGE && fit.score < PERFECT_FIT;
+
+/** Grade of a placement; null for no match and for an oversize piece that still needs trimming. */
+export const placementGrade = (fit: FitScore): FitGrade | null =>
+  isOversize(fit) ? null : gradeFit(fit.score);
 
 /** Best placement of the piece on one target over the target's allowed rotations. */
 export function fitPieceToTarget(

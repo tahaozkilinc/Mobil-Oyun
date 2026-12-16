@@ -45,7 +45,7 @@ describe('daily gift', () => {
     const data = defaultSave(0);
     for (let d = 1; d <= DAILY_GIFTS.length; d++) claimDaily(data, at(2026, 6, d));
     expect(dailyStatus(data, at(2026, 6, 20)).slot).toBe(0);
-    expect(data.hints).toBe(3 + DAILY_GIFTS.reduce((s, g) => s + g.hints, 0));
+    expect(data.hints).toBe(5 + DAILY_GIFTS.reduce((s, g) => s + g.hints, 0));
   });
 });
 

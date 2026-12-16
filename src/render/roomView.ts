@@ -7,7 +7,7 @@ import { withWinding } from '../geometry/ring';
 import type { Shape } from '../geometry/shape';
 import type { Placement } from '../geometry/fit';
 import type { Vec2 } from '../geometry/vec';
-import type { LevelDef, ObstacleDef, SlotDef } from '../levels/types';
+import type { LevelDef, ObstacleDef, SlotDef, TileDef } from '../levels/types';
 import type { PatternId } from '../meta/patterns';
 import {
   extrudeShape,
@@ -27,6 +27,7 @@ import {
 } from './fxMaterials';
 import type { PieceMesh } from './pieceMesh';
 import { tileHeight, tileMaterials } from './pieceMesh';
+import { palette } from '../ui/tokens';
 import { theme } from './theme';
 import { blobShadowTexture, wallTileTexture } from './textures';
 import { createOutlineMaterial, createToonMaterial } from './toonMaterial';
@@ -355,13 +356,30 @@ export class RoomView {
     const look = { pattern: this.pattern, material: 'ceramic' as const, thickness: 'standard' as const };
     const height = tileHeight(look);
     const bevel = theme().tile.bevel;
-    const geometries = this.level.tiles.map((tile) =>
-      extrudeShape(tile.shape, { height, bevel: safeBevel(tile.shape, bevel), uvOrigin: tile.cellOrigin }),
-    );
-    if (geometries.length === 0) return;
-    const merged = mergeByGroups(geometries);
-    for (const g of geometries) g.dispose();
-    this.mesh(merged, tileMaterials(look), 2);
+    const build = (tiles: readonly TileDef[]): THREE.BufferGeometry | null => {
+      const geometries = tiles.map((tile) =>
+        extrudeShape(tile.shape, { height, bevel: safeBevel(tile.shape, bevel), uvOrigin: tile.cellOrigin }),
+      );
+      if (geometries.length === 0) return null;
+      const merged = mergeByGroups(geometries);
+      for (const g of geometries) g.dispose();
+      return merged;
+    };
+    const plain = build(this.level.tiles.filter((t) => !t.accent));
+    if (plain) this.mesh(plain, tileMaterials(look), 2);
+    // Octagon diamonds and cabochon discs: small glazed insets in a deep contrasting colour.
+    const accents = build(this.level.tiles.filter((t) => t.accent));
+    if (accents) {
+      const color = this.level.tiling === 'cabochon' ? palette.turquoiseDeep : palette.cobalt;
+      this.mesh(
+        accents,
+        [
+          createToonMaterial({ color, gloss: 0.9 }),
+          createToonMaterial({ color: palette.cobaltDeep, gloss: 0.3 }),
+        ],
+        2,
+      );
+    }
   }
 
   private buildObstacle(o: ObstacleDef): void {

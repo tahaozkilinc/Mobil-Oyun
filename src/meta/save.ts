@@ -101,7 +101,7 @@ export function defaultSave(now = Date.now()): SaveData {
     levels: {},
     seenIntros: [],
     toolsCelebrated: ['glassCutter'],
-    hints: 3,
+    hints: 5,
     patterns: [DEFAULT_PATTERN, 'cobalt'],
     home: {},
     daily: { lastClaim: null, day: 0 },

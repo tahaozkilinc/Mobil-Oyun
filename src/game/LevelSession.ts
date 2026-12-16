@@ -2,7 +2,14 @@ import { GeometryError } from '../geometry/boolean';
 import type { CutOutcome } from '../geometry/cut';
 import { cutShape } from '../geometry/cut';
 import type { FitTarget, Placement } from '../geometry/fit';
-import { GOOD_FIT, findBestPlacement, gradeFit, makeFitTarget } from '../geometry/fit';
+import {
+  GOOD_FIT,
+  findBestPlacement,
+  gradeFit,
+  isOversize,
+  makeFitTarget,
+  placementGrade,
+} from '../geometry/fit';
 import type { InterpretedCut } from '../geometry/gestures/types';
 import type { Shape } from '../geometry/shape';
 import { shapeArea, shapeBounds } from '../geometry/shape';
@@ -425,7 +432,8 @@ export class LevelSession {
   private tryAutoPlace(piece: PieceState): SessionEvent[] {
     if (!this.piece(piece.id)) return [];
     const placement = findBestPlacement(piece.shape, this.targetsFor(piece));
-    if (!placement) return [];
+    // Still bigger than its gap: leave it on the bench for the next cut, without a near-miss show.
+    if (!placement || isOversize(placement)) return [];
     const slot = this.slotById(placement.targetId);
     const grade = gradeFit(placement.score);
     if (!slot || !grade) return [];
@@ -465,7 +473,7 @@ export class LevelSession {
     if (!strict) return true;
     if (piece.material !== 'glass' && (this.state.slabs.get(piece.slabId)?.cutsLeft ?? 0) > 0) return true;
     const placement = findBestPlacement(piece.shape, this.targetsFor(piece));
-    const grade = placement ? gradeFit(placement.score) : null;
+    const grade = placement ? placementGrade(placement) : null;
     return grade === 'perfect' || grade === 'good';
   }
 

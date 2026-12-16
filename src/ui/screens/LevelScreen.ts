@@ -4,7 +4,7 @@ import { GameController } from '../../game/GameController';
 import { ASSIST_PRESETS } from '../../geometry/snap';
 import type { MessageKey } from '../../i18n';
 import { t } from '../../i18n';
-import type { LevelDef, Mechanic, ToolId } from '../../levels/types';
+import type { LevelDef, Mechanic, Tiling, ToolId } from '../../levels/types';
 import { TOOL_ORDER } from '../../levels/types';
 import type { CustomerLook } from '../../meta/customers';
 import type { AssistLevel } from '../../meta/save';
@@ -64,7 +64,11 @@ const ASSIST_LABEL: Readonly<Record<AssistLevel, MessageKey>> = {
   normal: 'magnet.normal',
   off: 'magnet.off',
 };
-const INTRO_ICON: Readonly<Record<Mechanic | ToolId, IconName>> = {
+const INTRO_ICON: Readonly<Record<Mechanic | ToolId | Tiling, IconName>> = {
+  square: 'glassCutter',
+  diagonal: 'tileDiagonal',
+  octagon: 'tileOctagon',
+  cabochon: 'tileRound',
   cutLimit: 'glassCutter',
   pattern: 'palette',
   thickness: 'workshop',
@@ -78,6 +82,8 @@ const INTRO_ICON: Readonly<Record<Mechanic | ToolId, IconName>> = {
 };
 /** Bench info strip + toolbar height, in px; the camera keeps the bench above it. */
 const BOTTOM_UI = layout.toolbarHeight + 40;
+/** Coins a hint costs once the free one and the stock are used up (store builds have no ads). */
+const HINT_COIN_PRICE = 40;
 const TOP_UI = layout.hudHeight + 56;
 
 /**
@@ -96,6 +102,8 @@ export class LevelScreen implements Screen {
   private readonly toolButtons = new Map<ToolId, HTMLButtonElement>();
   private readonly scrapBtn: HTMLButtonElement;
   private readonly hintBtn: HTMLButtonElement;
+  /** Every level gives one hint for free. */
+  private freeHint = true;
   private readonly magnetBtn: HTMLButtonElement;
   private readonly startTime = Date.now();
   private disposed = false;
@@ -290,24 +298,34 @@ export class LevelScreen implements Screen {
   }
 
   private updateHintBadge(): void {
-    const n = this.app.save.data.hints;
-    setBadge(this.hintBtn, n > 0 ? String(n) : this.app.ads.available ? '+' : '0');
+    const n = this.app.save.data.hints + (this.freeHint ? 1 : 0);
+    setBadge(this.hintBtn, n > 0 ? String(n) : this.app.ads.available ? '+' : String(HINT_COIN_PRICE));
   }
 
+  /**
+   * The first hint of every level is on the house; after that hints come from the stock, a
+   * rewarded ad where ads exist, or a few coins. A hint already on screen is shown again for free.
+   */
   private async useHint(): Promise<void> {
     if (this.game.isBusy) return;
-    if (this.app.save.data.hints <= 0) {
-      if (!this.app.ads.available) {
-        toast(t('hint.empty'), 'warn');
+    if (!this.game.hintActive) {
+      if (this.freeHint) {
+        this.freeHint = false;
+      } else if (this.app.save.data.hints > 0) {
+        this.app.save.update((d) => (d.hints -= 1));
+      } else if (this.app.ads.available) {
+        const outcome = await this.app.ads.showRewarded('hint');
+        if (outcome !== 'rewarded') return;
+      } else if (this.app.save.data.coins >= HINT_COIN_PRICE) {
+        this.app.save.update((d) => (d.coins -= HINT_COIN_PRICE));
+        toast(t('hint.bought', { n: HINT_COIN_PRICE }));
+      } else {
+        toast(t('hint.poor', { n: HINT_COIN_PRICE }), 'warn');
         return;
       }
-      const outcome = await this.app.ads.showRewarded('hint');
-      if (outcome !== 'rewarded') return;
-    } else {
-      this.app.save.update((d) => (d.hints -= 1));
+      this.app.analytics.track({ name: 'hint_used', level: this.options.level.index });
     }
     this.updateHintBadge();
-    this.app.analytics.track({ name: 'hint_used', level: this.options.level.index });
     await this.game.hint();
   }
 

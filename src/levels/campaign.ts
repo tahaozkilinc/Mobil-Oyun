@@ -1,6 +1,6 @@
 import type { LevelParams, SlabSize } from './generator';
 import { hashSeed, Rng } from './rng';
-import type { Archetype, Mechanic, RoomKind, ToolId } from './types';
+import type { Archetype, Mechanic, RoomKind, Tiling, ToolId } from './types';
 import { TOOL_ORDER } from './types';
 
 export const LEVELS_PER_HOUSE = 6;
@@ -21,10 +21,10 @@ const CUT_LIMIT_CHANCE = 0.45;
 const EXTRA_MECHANIC_CHANCE = 0.6;
 const TWO_EXTRA_MECHANICS_FROM_HOUSE = 12;
 const ONE_EXTRA_MECHANIC_FROM_HOUSE = 5;
-const TIGHT_BUDGET_FROM_HOUSE = 10;
-const SLACK_BREATHER = 3;
-const SLACK_DEFAULT = 2;
-const SLACK_LIMITED = 1;
+/** Spare cuts per slab beyond what the solver needed: generous, so a slip is not the end of a slab. */
+const SLACK_BREATHER = 5;
+const SLACK_DEFAULT = 4;
+const SLACK_LIMITED = 2;
 const SPARE_SLAB_CHANCE = 0.4;
 const GENEROUS_HOUSES = 2;
 const FIRST_LONG_SLAB_LEVEL = 5;
@@ -39,6 +39,19 @@ const ROUND_ROOM_BASE_SIDE = 4.25;
 const ROUND_ROOM_SIDE_PER_SLOT = 0.25;
 const ROUND_ROOM_SLOTS_BEFORE_GROWTH = 6;
 const ROOM_STEP = 0.125;
+/** Share of ordinary rooms laid in one of the special tilings once they have been introduced. */
+const TILING_CHANCE = 0.4;
+/** Room shapes whose straight walls suit the special tilings (round obstacles would crowd them). */
+const TILING_ARCHETYPES: readonly Archetype[] = ['rect', 'lshape', 'slanted', 'columns'];
+/** Octagon and cabochon gaps take four cuts each, so their rooms stay small. */
+const MAX_SHAPED_SLOTS = 5;
+/** Tool each special tiling needs. */
+const TILING_TOOL: Readonly<Record<Tiling, ToolId>> = {
+  square: 'glassCutter',
+  diagonal: 'glassCutter',
+  octagon: 'glassCutter',
+  cabochon: 'grinder',
+};
 
 export interface HousePlan {
   readonly rooms: readonly RoomKind[];
@@ -47,14 +60,21 @@ export interface HousePlan {
   readonly unlocks?: ToolId;
   /** Mechanics introduced in this house, by position within the house. */
   readonly introductions?: Readonly<Record<number, Mechanic>>;
+  /** A floor tiling introduced in this house, by position within the house. */
+  readonly tilings?: Readonly<Record<number, Tiling>>;
 }
 
 export const HOUSES: readonly HousePlan[] = [
-  { rooms: ['bathroom', 'kitchen', 'hallway', 'balcony', 'pantry', 'livingRoom'], archetypes: ['rect'] },
+  {
+    rooms: ['bathroom', 'kitchen', 'hallway', 'balcony', 'pantry', 'livingRoom'],
+    archetypes: ['rect'],
+    tilings: { 2: 'diagonal' },
+  },
   {
     rooms: ['kitchen', 'bathroom', 'laundry', 'hallway', 'balcony', 'livingRoom'],
     archetypes: ['rect', 'lshape'],
     introductions: { 2: 'cutLimit' },
+    tilings: { 4: 'octagon' },
   },
   {
     rooms: ['bathroom', 'terrace', 'kitchen', 'hallway', 'balcony', 'shop'],
@@ -85,6 +105,7 @@ export const HOUSES: readonly HousePlan[] = [
     rooms: ['poolside', 'bathroom', 'poolside', 'cafe', 'poolside', 'terrace'],
     archetypes: ['pool', 'slanted', 'columns'],
     introductions: { 1: 'glass' },
+    tilings: { 3: 'cabochon' },
   },
   {
     rooms: ['hamam', 'hamam', 'bathroom', 'hamam', 'hallway', 'hamam'],
@@ -204,6 +225,35 @@ function introducedBefore(levelIndex: number): Mechanic[] {
   return found;
 }
 
+function tilingsBefore(levelIndex: number): Tiling[] {
+  const found: Tiling[] = [];
+  HOUSES.forEach((house, h) => {
+    for (const [pos, tiling] of Object.entries(house.tilings ?? {})) {
+      if (h * LEVELS_PER_HOUSE + Number(pos) < levelIndex) found.push(tiling);
+    }
+  });
+  return found;
+}
+
+/**
+ * Floor tiling of a level. Drawn from its own random stream so that the rest of the campaign keeps
+ * the rooms it always had; only the rooms that roll a special tiling change.
+ */
+function tilingFor(
+  index: number,
+  intro: Tiling | null,
+  archetype: Archetype,
+  tools: readonly ToolId[],
+  quiet: boolean,
+): Tiling {
+  if (intro) return intro;
+  if (quiet || !TILING_ARCHETYPES.includes(archetype)) return 'square';
+  const known = tilingsBefore(index).filter((t) => tools.includes(TILING_TOOL[t]));
+  if (known.length === 0) return 'square';
+  const rng = new Rng(hashSeed(`${CAMPAIGN_SEED}:tiling`, index));
+  return rng.chance(TILING_CHANCE) ? rng.pick(known) : 'square';
+}
+
 function roomSize(slotCount: number, archetype: Archetype, rng: Rng): { width: number; depth: number } {
   if (archetype === 'hamam' || archetype === 'courtyard') {
     const growth = Math.max(0, slotCount - ROUND_ROOM_SLOTS_BEFORE_GROWTH) * ROUND_ROOM_SIDE_PER_SLOT;
@@ -229,13 +279,16 @@ export function campaignParams(index: number): LevelParams {
   const breather = index % BREATHER_PERIOD === BREATHER_PERIOD - 1;
   const toolIntro = position === 0 && house.unlocks ? house.unlocks : null;
   const mechanicIntro = house.introductions?.[position] ?? null;
-  const introduces = toolIntro ?? mechanicIntro;
+  const tilingIntro = toolIntro || mechanicIntro ? null : (house.tilings?.[position] ?? null);
+  const introduces = toolIntro ?? mechanicIntro ?? tilingIntro;
 
   const archetype: Archetype =
     toolIntro !== null
       ? ((Object.keys(ARCHETYPE_TOOL) as Archetype[]).find((a) => ARCHETYPE_TOOL[a] === toolIntro) ??
         house.archetypes[0])
-      : house.archetypes[(position + houseIndex) % house.archetypes.length];
+      : tilingIntro !== null
+        ? 'rect'
+        : house.archetypes[(position + houseIndex) % house.archetypes.length];
 
   const tier = houseIndex;
   const base = BASE_SLOTS + Math.floor(tier / HOUSES_PER_EXTRA_SLOT);
@@ -263,15 +316,20 @@ export function campaignParams(index: number): LevelParams {
     for (const m of optional.slice(0, extra)) if (rng.chance(EXTRA_MECHANIC_CHANCE)) mechanics.push(m);
   }
   if (mechanics.includes('glass') && fullSlots === 0) mechanics.splice(mechanics.indexOf('glass'), 1);
+  // Glass is laid whole, so it needs whole-tile gaps that the special tilings do not have.
+  const tiling = tilingFor(
+    index,
+    tilingIntro,
+    archetype,
+    tools,
+    breather || !!introduces || mechanics.includes('glass'),
+  );
+  if (tiling === 'octagon' || tiling === 'cabochon') {
+    slotCount = Math.min(slotCount, MAX_SHAPED_SLOTS);
+  }
 
   const cutLimited = mechanics.includes('cutLimit');
-  const cutSlack = breather
-    ? SLACK_BREATHER
-    : cutLimited
-      ? tier >= TIGHT_BUDGET_FROM_HOUSE
-        ? 0
-        : SLACK_LIMITED
-      : SLACK_DEFAULT;
+  const cutSlack = breather ? SLACK_BREATHER : cutLimited ? SLACK_LIMITED : SLACK_DEFAULT;
   const spareSlabs =
     breather || tier < GENEROUS_HOUSES || introduces ? 1 : rng.chance(SPARE_SLAB_CHANCE) ? 1 : 0;
   const longSlabChance = Math.min(
@@ -286,6 +344,7 @@ export function campaignParams(index: number): LevelParams {
     index,
     seed,
     archetype,
+    tiling,
     roomKind: roomFor(archetype, house.rooms[position], house),
     size: roomSize(slotCount, archetype, rng),
     slotCount,

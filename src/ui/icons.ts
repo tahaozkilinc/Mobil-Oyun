@@ -70,6 +70,15 @@ export const ICONS = {
   myHome: svg(
     '<rect x="15.2" y="4" width="2.8" height="5" rx=".6" stroke="none"/><path d="M2.8 11.6L12 3.6l9.2 8V20a1.3 1.3 0 0 1-1.3 1.3H4.1A1.3 1.3 0 0 1 2.8 20z" stroke="none"/><path d="M12 18.6s-4.4-2.7-4.4-5.6a2.3 2.3 0 0 1 4.4-1 2.3 2.3 0 0 1 4.4 1c0 2.9-4.4 5.6-4.4 5.6z" class="d" fill="#fff" stroke="none"/>',
   ),
+  tileDiagonal: svg(
+    '<rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke="none"/><path d="M5 19L19 5" class="ds" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="3 2.4"/>',
+  ),
+  tileOctagon: svg(
+    '<path d="M8.2 3h7.6L21 8.2v7.6L15.8 21H8.2L3 15.8V8.2z" stroke="none"/><path d="M7 2.5L2.5 7M17 2.5L21.5 7M21.5 17L17 21.5M7 21.5L2.5 17" class="ds" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="2 1.6"/>',
+  ),
+  tileRound: svg(
+    '<path d="M8 3h8a5 5 0 0 0 5 5v8a5 5 0 0 0-5 5H8a5 5 0 0 0-5-5V8a5 5 0 0 0 5-5z" stroke="none"/><circle cx="12" cy="12" r="2.6" class="d" fill="#fff" stroke="none"/>',
+  ),
   palette: svg(
     '<path d="M12 3a9 9 0 0 0 0 18c1.3 0 1.8-1 1.3-2-.6-1.2.2-2.4 1.5-2.4H17a4 4 0 0 0 4-4C21 7 17 3 12 3z" stroke="none"/><circle cx="7.5" cy="11" r="1.6" class="d" fill="#fff" stroke="none"/><circle cx="10.5" cy="7.2" r="1.6" class="d" fill="#fff" stroke="none"/><circle cx="15" cy="7.5" r="1.6" class="d" fill="#fff" stroke="none"/>',
   ),

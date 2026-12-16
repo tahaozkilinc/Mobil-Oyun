@@ -15,6 +15,12 @@ export const PACK_PRODUCT: Readonly<Record<PatternPack, ProductId | null>> = {
   modern: 'packModern',
 };
 
+/** My Home opens once the first customer's house is finished (levels 1-6). */
+export const MY_HOME_UNLOCK_LEVEL = 6;
+
+export const myHomeOpen = (data: Pick<SaveData, 'unlocked'>): boolean =>
+  data.unlocked >= MY_HOME_UNLOCK_LEVEL;
+
 export const STARTER_PACK = { coins: 500, hints: 5, pattern: 'kilim' as PatternId } as const;
 
 export interface HomeRoom {

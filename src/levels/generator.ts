@@ -5,7 +5,7 @@ import { makeShape, rectShape, shapeArea, shapeBounds, shapeCentroid } from '../
 import type { QuarterTurns } from '../geometry/vec';
 import { ALL_QUARTER_TURNS, distance, vec } from '../geometry/vec';
 import type { CellPiece } from './cells';
-import { extractCells } from './cells';
+import { accentTiles, extractCells, withTilingCircles } from './cells';
 import { measureDifficulty } from './difficulty';
 import { packGuillotine, unusedRects } from './packer';
 import { Rng } from './rng';
@@ -13,7 +13,17 @@ import type { RoomSize } from './rooms';
 import { buildRoom } from './rooms';
 import type { SolveResult } from './solver';
 import { solveLevel } from './solver';
-import type { Archetype, LevelDef, Mechanic, RoomKind, SlabDef, SlotDef, TileDef, ToolId } from './types';
+import type {
+  Archetype,
+  LevelDef,
+  Mechanic,
+  RoomKind,
+  SlabDef,
+  SlotDef,
+  TileDef,
+  Tiling,
+  ToolId,
+} from './types';
 import { toolRank } from './types';
 
 export type SlabSize = '1x1' | '2x1';
@@ -23,6 +33,8 @@ export interface LevelParams {
   readonly index: number;
   readonly seed: number;
   readonly archetype: Archetype;
+  /** Floor layout; most rooms are 'square'. */
+  readonly tiling: Tiling;
   readonly roomKind: RoomKind;
   readonly size: RoomSize;
   readonly slotCount: number;
@@ -34,7 +46,7 @@ export interface LevelParams {
   readonly mechanics: readonly Mechanic[];
   readonly cutSlack: number;
   readonly spareSlabs: number;
-  readonly introduces: Mechanic | ToolId | null;
+  readonly introduces: Mechanic | ToolId | Tiling | null;
   readonly breather: boolean;
 }
 
@@ -87,7 +99,9 @@ function chooseSlots(cells: readonly CellPiece[], params: LevelParams, rng: Rng)
     const wanted = Math.max(1, Math.ceil((params.slotCount - params.fullSlots) / 2));
     focusCells.slice(0, wanted).forEach(take);
   }
-  const cutWanted = params.slotCount - params.fullSlots;
+  // Octagon, cabochon and diagonal floors have no whole-tile cells: every gap needs cutting.
+  const fullWanted = params.tiling !== 'square' && fullCells.length === 0 ? 0 : params.fullSlots;
+  const cutWanted = params.slotCount - fullWanted;
   const seenSignatures = new Set(chosen.map((c) => c.area.toFixed(2)));
   for (const c of byNearness(cutCells)) {
     if (chosen.length >= cutWanted) break;
@@ -244,8 +258,8 @@ function withBudgets(level: LevelDef, solve: SolveResult, slack: number): LevelD
 
 function attempt(params: LevelParams, seed: number): GeneratedLevel {
   const rng = new Rng(seed);
-  const room = buildRoom(params.archetype, rng, params.size);
-  const cells = extractCells(room);
+  const room = withTilingCircles(buildRoom(params.archetype, rng, params.size), params.tiling);
+  const cells = extractCells(room, params.tiling);
   const chosen = chooseSlots(cells, params, rng);
   const drafts = assignMaterials(chosen, params, rng);
   const rotations: readonly QuarterTurns[] = params.mechanics.includes('pattern') ? [0] : ALL_QUARTER_TURNS;
@@ -258,9 +272,10 @@ function attempt(params: LevelParams, seed: number): GeneratedLevel {
     rotations,
     tool: d.cell.tool ?? 'glassCutter',
   }));
-  const tiles: TileDef[] = cells
-    .filter((c) => !chosen.includes(c))
-    .map((c) => ({ shape: c.shape, cellOrigin: c.cellOrigin }));
+  const tiles: TileDef[] = [
+    ...cells.filter((c) => !chosen.includes(c)).map((c) => ({ shape: c.shape, cellOrigin: c.cellOrigin })),
+    ...accentTiles(room, params.tiling),
+  ];
   const slabs = buildSlabs(drafts, params, rng);
   const provisional: LevelDef = {
     id: params.id,
@@ -276,6 +291,7 @@ function attempt(params: LevelParams, seed: number): GeneratedLevel {
     mechanics: params.mechanics,
     par: { cuts: 0, waste: 0 },
     difficulty: measureDifficulty(slots, { cuts: 0, waste: 0 }, params.mechanics, false),
+    ...(params.tiling === 'square' ? {} : { tiling: params.tiling }),
     introduces: params.introduces,
     breather: params.breather,
   };

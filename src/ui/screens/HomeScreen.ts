@@ -2,15 +2,28 @@ import type { AppServices, Screen } from '../../app/types';
 import { t } from '../../i18n';
 import { houseCopy } from '../../i18n/stories';
 import { HOUSE_COUNT, LEVELS_PER_HOUSE } from '../../levels/campaign';
+import { MY_HOME_UNLOCK_LEVEL, myHomeOpen } from '../../meta/collection';
 import { customerOf } from '../../meta/customers';
 import { dailyStatus } from '../../meta/daily';
 import { claimableQuests, refreshQuestBoards } from '../../meta/quests';
 import { workshopOpen } from '../../meta/workshop';
-import { button, icon, setBadge } from '../components';
+import { button, icon, openPanel, setBadge } from '../components';
 import { h } from '../dom';
 import { openDaily, openQuests, openWorkshopIntro } from '../panels/meta';
 import { openSettings } from '../panels/settings';
 import { portrait } from '../portraits';
+
+/** Explains when My Home opens, in the same style as the locked workshop. */
+function openMyHomeLocked(): void {
+  openPanel({
+    title: t('myHome.title'),
+    body: [
+      h('div', { class: 'intro-art' }, icon('lock', 'intro-art__icon')),
+      h('p', { text: t('myHome.locked', { n: MY_HOME_UNLOCK_LEVEL }) }),
+    ],
+    className: 'panel--workshop',
+  });
+}
 
 /**
  * Home: the map of houses. Each house is a card with its customer and six room stops; the big
@@ -75,13 +88,16 @@ export class HomeScreen implements Screen {
       onClick: () => openWorkshopIntro(app, () => app.nav.workshop()),
     });
     if (workshopLocked) workshop.appendChild(h('span', { class: 'home__lock' }, icon('lock')));
+    const myHomeLocked = !myHomeOpen(save);
     const myHome = button({
       label: t('home.myHome'),
       icon: 'myHome',
       tone: 'secondary',
-      className: 'home__side',
-      onClick: () => app.nav.myHome(),
+      className: myHomeLocked ? 'home__side is-locked' : 'home__side',
+      ariaLabel: myHomeLocked ? `${t('home.myHome')} (${t('common.locked')})` : undefined,
+      onClick: () => (myHomeOpen(app.save.data) ? app.nav.myHome() : openMyHomeLocked()),
     });
+    if (myHomeLocked) myHome.appendChild(h('span', { class: 'home__lock' }, icon('lock')));
     const play = allDone
       ? button({
           label: t('home.workshop'),

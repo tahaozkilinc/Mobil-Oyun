@@ -60,6 +60,7 @@ export const tr = {
   'reject.invalid': 'Bu çizgi levhayı ikiye ayırmıyor',
   'reject.toolCannot': 'Bu alet o kesimi yapamaz',
   'reject.unknownPiece': 'Önce bir levha seç',
+  'reject.tooBig': 'Parça boşluktan büyük. Taşan kenarı kes!',
   'reject.noFit': 'Bu parça şimdilik bir yere uymuyor',
 
   'scrap.player': 'Hurdaya gitti',
@@ -77,6 +78,9 @@ export const tr = {
   'hint.none': 'Şu an bir öneri yok, bir parça seçip dene',
   'hint.left': '{n} ipucu',
   'hint.more': 'İpucu (reklam)',
+  'hint.cuts': 'Altın çizgileri sırayla kes: {n} kesim.',
+  'hint.bought': 'İpucu {n} altına alındı.',
+  'hint.poor': 'İpucu {n} altın. Birkaç oda daha döşe, altın gelir!',
   'hint.empty': 'İpucun kalmadı. Günlük hediye yenilerini getirir.',
   'extraCuts.offer': '+2 kesim (reklam)',
 
@@ -147,6 +151,17 @@ export const tr = {
   'intro.grinder.body': 'Kavisli çiz: havuz ve göbek taşı kenarlarını tek seferde oy.',
   'intro.laser.title': 'Lazer',
   'intro.laser.body': 'Parçanın içine kapalı bir şekil çiz: boru deliği tek seferde açılır.',
+  'intro.diagonal.title': 'Çapraz kesim',
+  'intro.diagonal.body':
+    'Bu odada karolar köşeden köşeye ikiye bölünmüş. Levhayı çapraz kes: tek kesimle iki üçgen çıkar, ikisi de boşluğa uçar!',
+  'intro.octagon.title': 'Sekizgen karo',
+  'intro.octagon.body':
+    'Sekizgen karo için levhanın dört köşesini çapraz kes. Her kesimde parça biraz daha yuvarlaklaşır. İpucu kesim çizgilerini sırayla gösterir.',
+  'intro.cabochon.title': 'Yuvarlak köşe',
+  'intro.cabochon.body':
+    'Taşlama ile her köşeden kavisli bir parça oy. Dört kavisten sonra karo, ortadaki yuvarlak taşların arasına tam oturur.',
+  'intro.square.title': 'Kare karo',
+  'intro.square.body': 'Her boşluk bir karo.',
   'intro.gotIt': 'Anladım',
 
   'room.bathroom': 'Banyo',
@@ -187,9 +202,9 @@ export const tr = {
   'product.starterPack': 'Başlangıç paketi',
   'product.starterPack.desc': '500 altın, 5 ipucu ve Kilim deseni.',
   'product.packAnatolia': 'Anadolu desenleri',
-  'product.packAnatolia.desc': 'İznik lalesi, Selçuklu yıldızı ve kilim desenleri.',
+  'product.packAnatolia.desc': 'İznik lalesi, Selçuklu yıldızı, kilim, Kütahya ve Fas yıldızı desenleri.',
   'product.packModern': 'Modern desenler',
-  'product.packModern.desc': 'Art deco, İskandinav ve terrazzo desenleri.',
+  'product.packModern.desc': 'Art deco, İskandinav, terrazzo, Ege ve Lizbon desenleri.',
 
   'coins.gained': '+{n} altın',
 
@@ -261,6 +276,7 @@ export const tr = {
   'workshop.again': 'Yeni seri',
   'workshop.streakKept': 'Seri sürüyor: x{n}',
 
+  'myHome.locked': 'Evim {n}. bölümden sonra açılır. İlk müşterinin evini bitir, sıra seninkine gelsin!',
   'myHome.title': 'Evim',
   'myHome.apply': 'Döşe',
   'myHome.applied': 'Yeni desen çok yakıştı!',
@@ -285,6 +301,15 @@ export const tr = {
   'pattern.scandi': 'İskandinav',
   'pattern.terrazzo': 'Terrazzo',
   'pattern.hexagon': 'Altıgen',
+  'pattern.marble': 'Mermer',
+  'pattern.mosaic': 'Cam mozaik',
+  'pattern.kutahya': 'Kütahya karanfili',
+  'pattern.zellige': 'Fas yıldızı',
+  'pattern.cementRose': 'Çimento karo',
+  'pattern.azulejo': 'Lizbon mavisi',
+  'pattern.wave': 'Ege dalgası',
+  'pattern.lemon': 'Limon bahçesi',
+  'pattern.herringbone': 'Balık sırtı',
 } as const;
 
 export type MessageKey = keyof typeof tr;

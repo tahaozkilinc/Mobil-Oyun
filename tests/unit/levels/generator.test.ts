@@ -23,7 +23,20 @@ describe('campaign plan', () => {
       Boolean,
     );
     expect(new Set(intros)).toEqual(
-      new Set(['cutLimit', 'pattern', 'wetSaw', 'thickness', 'broken', 'grinder', 'glass', 'cat', 'laser']),
+      new Set([
+        'cutLimit',
+        'pattern',
+        'wetSaw',
+        'thickness',
+        'broken',
+        'grinder',
+        'glass',
+        'cat',
+        'laser',
+        'diagonal',
+        'octagon',
+        'cabochon',
+      ]),
     );
   });
 

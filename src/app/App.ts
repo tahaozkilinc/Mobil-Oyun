@@ -7,7 +7,7 @@ import { houseOfLevel, LEVELS_PER_HOUSE } from '../levels/campaign';
 import { campaignLevel, campaignRoomKinds, campaignSize } from '../levels/catalog';
 import type { LevelDef, RoomKind } from '../levels/types';
 import { houseCopy, reactionLine } from '../i18n/stories';
-import { homePattern } from '../meta/collection';
+import { homePattern, myHomeOpen } from '../meta/collection';
 import { customerOf, expressionForStars } from '../meta/customers';
 import { DEFAULT_PATTERN } from '../meta/patterns';
 import { recordQuestProgress, refreshQuestBoards } from '../meta/quests';
@@ -89,7 +89,9 @@ export class App implements AppServices {
       home: () => this.showHome(),
       campaign: (index) => void this.playCampaign(index),
       workshop: () => void this.startWorkshopRun(),
-      myHome: () => this.setScreen(() => new MyHomeScreen(this)),
+      myHome: () => {
+        if (myHomeOpen(this.save.data)) this.setScreen(() => new MyHomeScreen(this));
+      },
     };
     const levelCount = (): number => this.levelCount;
     this.campaign = {

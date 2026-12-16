@@ -245,7 +245,8 @@ export function polylineStrip(points: readonly THREE.Vector3[], width: number): 
     uvs.push(u, 0, u, 1);
     if (i > 0) {
       const base = (i - 1) * 2;
-      indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+      // Counter-clockwise seen from above (+Y), so the strip faces the camera.
+      indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
     }
   }
   const geometry = new THREE.BufferGeometry();

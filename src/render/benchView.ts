@@ -13,7 +13,7 @@ import { createToonMaterial } from './toonMaterial';
 
 /** Workbench layout in bench-local units (the bench group sits at the stage origin). */
 const TABLE = { width: 6.9, depth: 4.4, height: 0.42, radius: 0.16 } as const;
-const ACTIVE = { x: 0, z: 1.45, width: 4.7, depth: 2.25, maxScale: 1.95 } as const;
+const ACTIVE = { x: 0, z: 1.45, width: 4.7, depth: 2.25, maxScale: 2.2 } as const;
 const MAT = { width: 5.6, depth: 2.75 } as const;
 const TRAY = {
   z: 3.45,

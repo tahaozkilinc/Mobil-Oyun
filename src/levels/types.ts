@@ -17,6 +17,17 @@ export type Archetype = 'rect' | 'lshape' | 'columns' | 'slanted' | 'pool' | 'ha
 
 export type Mechanic = 'cutLimit' | 'pattern' | 'thickness' | 'broken' | 'glass' | 'cat';
 
+/**
+ * How the floor is laid. 'square' is one tile per grid cell; 'diagonal' splits every cell into two
+ * triangles; 'octagon' chamfers the corners and sets a small diamond where four tiles meet;
+ * 'cabochon' rounds the corners away around a little disc (grinder work).
+ */
+export type Tiling = 'square' | 'diagonal' | 'octagon' | 'cabochon';
+
+export const TILINGS: readonly Tiling[] = ['square', 'diagonal', 'octagon', 'cabochon'];
+
+export const isTiling = (value: unknown): value is Tiling => TILINGS.includes(value as Tiling);
+
 export type RoomKind =
   | 'bathroom'
   | 'kitchen'
@@ -68,6 +79,8 @@ export interface SlotDef {
 export interface TileDef {
   readonly shape: Shape;
   readonly cellOrigin: Vec2;
+  /** Decorative inset (the diamond or disc between octagon and cabochon tiles), never a gap. */
+  readonly accent?: boolean;
 }
 
 export interface SlabDef {
@@ -111,7 +124,9 @@ export interface LevelDef {
   readonly mechanics: readonly Mechanic[];
   readonly par: LevelPar;
   readonly difficulty: DifficultyReport;
+  /** Floor layout; absent means 'square'. */
+  readonly tiling?: Tiling;
   /** Mechanic introduced by this level, if any; the UI shows a short tutorial card. */
-  readonly introduces: Mechanic | ToolId | null;
+  readonly introduces: Mechanic | ToolId | Tiling | null;
   readonly breather: boolean;
 }

@@ -58,44 +58,81 @@ interface Candidate {
   readonly items: readonly CutItem[];
 }
 
-function slotCandidates(session: LevelSession, slot: SlotDef): Candidate[] {
+/** Ways to free this slot's shape from this piece, each with the cuts it takes (corner-aligned). */
+function pieceSlotCandidates(session: LevelSession, slot: SlotDef, piece: PieceState): Candidate[] {
   const out: Candidate[] = [];
   const slotArea = shapeArea(slot.shape);
-  const slotBounds = shapeBounds(slot.shape);
-  const slotCorners = boundsCorners(slotBounds);
+  if (piece.material !== slot.material || piece.thickness !== slot.thickness) return out;
+  if (piece.area < slotArea - CONTAIN_EPSILON) return out;
+  if (piece.material === 'glass' && piece.area > slotArea + CONTAIN_EPSILON) return out;
+  const slotCorners = boundsCorners(shapeBounds(slot.shape));
   const circles = session.level.room.circles;
-  for (const piece of session.bench) {
-    if (piece.material !== slot.material || piece.thickness !== slot.thickness) continue;
-    if (piece.area < slotArea - CONTAIN_EPSILON) continue;
-    if (piece.material === 'glass' && piece.area > slotArea + CONTAIN_EPSILON) continue;
-    const seen: Shape[] = [];
-    for (const turns of slot.rotations) {
-      const pieceCorners = boundsCorners(shapeBounds(rotateShapeQuarter(piece.shape, turns)));
-      for (let i = 0; i < 4; i++) {
-        const offset = sub(slotCorners[i], pieceCorners[i]);
-        const toPiece = (p: Vec2): Vec2 => roomToPiece(p, turns as QuarterTurns, offset);
-        const target = mapShape(slot.shape, toPiece);
-        if (
-          seen.some(
-            (t) => distance(t.outer[0], target.outer[0]) < 1e-9 && t.outer.length === target.outer.length,
-          )
+  const seen: Shape[] = [];
+  for (const turns of slot.rotations) {
+    const pieceCorners = boundsCorners(shapeBounds(rotateShapeQuarter(piece.shape, turns)));
+    for (let i = 0; i < 4; i++) {
+      const offset = sub(slotCorners[i], pieceCorners[i]);
+      const toPiece = (p: Vec2): Vec2 => roomToPiece(p, turns as QuarterTurns, offset);
+      const target = mapShape(slot.shape, toPiece);
+      if (
+        seen.some(
+          (t) => distance(t.outer[0], target.outer[0]) < 1e-9 && t.outer.length === target.outer.length,
         )
-          continue;
-        seen.push(target);
-        if (intersectionArea(target, piece.shape) < slotArea - CONTAIN_EPSILON) continue;
-        const localCircles: Circle[] = circles.map((c) => ({ center: toPiece(c.center), radius: c.radius }));
-        const items = planCuts(piece.shape, target, localCircles);
-        if (!items) continue;
-        if (items.some((item) => !session.level.tools.includes(itemTool(item)))) continue;
-        if (items.length > session.cutsLeft(piece.id) && items.length > 0) continue;
-        out.push({ piece, target, items });
-      }
+      )
+        continue;
+      seen.push(target);
+      if (intersectionArea(target, piece.shape) < slotArea - CONTAIN_EPSILON) continue;
+      const localCircles: Circle[] = circles.map((c) => ({ center: toPiece(c.center), radius: c.radius }));
+      const items = planCuts(piece.shape, target, localCircles);
+      if (!items) continue;
+      if (items.some((item) => !session.level.tools.includes(itemTool(item)))) continue;
+      out.push({ piece, target, items });
+    }
+  }
+  return out;
+}
+
+function slotCandidates(session: LevelSession, slot: SlotDef): Candidate[] {
+  const out: Candidate[] = [];
+  for (const piece of session.bench) {
+    for (const c of pieceSlotCandidates(session, slot, piece)) {
+      if (c.items.length > session.cutsLeft(piece.id) && c.items.length > 0) continue;
+      out.push(c);
     }
   }
   return out.sort((a, b) => a.items.length - b.items.length || a.piece.area - b.piece.area);
 }
 
-function strokeForItem(item: CutItem): Vec2[] {
+/** A cut that would bring a piece closer to filling an open slot ("guide" for the smart magnet). */
+export interface GuideItem {
+  readonly slotId: string;
+  readonly item: CutItem;
+  /** Finger samples that make exactly this cut, in the piece frame. */
+  readonly samples: readonly Vec2[];
+}
+
+/** Every cut of every way this piece could fill an open slot, without repeats. */
+export function guideItemsFor(session: LevelSession, pieceId: string): GuideItem[] {
+  const piece = session.piece(pieceId);
+  if (!piece) return [];
+  const out: GuideItem[] = [];
+  const keys = new Set<string>();
+  for (const slot of session.compatibleOpenSlots(piece)) {
+    for (const candidate of pieceSlotCandidates(session, slot, piece)) {
+      for (const item of candidate.items) {
+        const samples = strokeForItem(item);
+        const key = `${item.kind}:${samples.map((p) => `${p.x.toFixed(3)},${p.y.toFixed(3)}`).join(';')}`;
+        if (keys.has(key)) continue;
+        keys.add(key);
+        out.push({ slotId: slot.id, item, samples });
+      }
+    }
+  }
+  return out;
+}
+
+/** Finger samples that make exactly the given planned cut with its tool. */
+export function strokeForItem(item: CutItem): Vec2[] {
   switch (item.kind) {
     case 'straight': {
       const dir = normalize(sub(item.b, item.a));
