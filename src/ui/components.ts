@@ -177,6 +177,15 @@ export function toast(text: string, tone: 'info' | 'warn' | 'good' = 'info', ms 
   announce(text);
 }
 
+/**
+ * Client (viewport) pixels to pixels inside `el`. The game column is centred on wide screens, so
+ * points from the 3D view must be shifted before they position DOM inside it.
+ */
+export function clientToLocal(el: HTMLElement, x: number, y: number): { x: number; y: number } {
+  const rect = el.getBoundingClientRect();
+  return { x: x - rect.left, y: y - rect.top };
+}
+
 /** Bouncy text that rises from a screen point and fades ("Mukemmel!", "+3"). */
 export function floatText(
   x: number,
@@ -185,10 +194,11 @@ export function floatText(
   tone: 'perfect' | 'good' | 'miss' | 'coin' = 'good',
 ): void {
   const host = layer ?? document.body;
+  const local = clientToLocal(host, x, y);
   const el = h('div', {
     class: `float float--${tone}`,
     text,
-    style: { left: `${x}px`, top: `${y}px` },
+    style: { left: `${local.x}px`, top: `${local.y}px` },
     attrs: { 'aria-hidden': 'true' },
   });
   host.appendChild(el);

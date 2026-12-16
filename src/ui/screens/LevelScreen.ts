@@ -10,7 +10,7 @@ import type { CustomerLook } from '../../meta/customers';
 import type { AssistLevel } from '../../meta/save';
 import { floorPatternFor } from '../../render/roomStyle';
 import type { IconName } from '../icons';
-import { announce, button, floatText, icon, openPanel, setBadge, toast } from '../components';
+import { announce, button, clientToLocal, floatText, icon, openPanel, setBadge, toast } from '../components';
 import { clear, h } from '../dom';
 import { portrait } from '../portraits';
 import { layout } from '../tokens';
@@ -347,7 +347,8 @@ export class LevelScreen implements Screen {
       return;
     }
     this.cutLabel.textContent = text;
-    this.cutLabel.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`;
+    const local = clientToLocal(this.root, x, y);
+    this.cutLabel.style.transform = `translate(${Math.round(local.x)}px, ${Math.round(local.y)}px) translate(-50%, -50%)`;
     this.cutLabel.classList.add('is-on');
   }
 
