@@ -65,16 +65,19 @@ export class HomeScreen implements Screen {
       map.appendChild(card);
     }
 
+    const workshopLocked = !workshopOpen(save);
     const workshop = button({
       label: t('home.workshop'),
-      icon: workshopOpen(save) ? 'workshop' : 'lock',
+      icon: 'workshop',
       tone: 'warm',
-      className: 'home__side',
+      className: workshopLocked ? 'home__side is-locked' : 'home__side',
+      ariaLabel: workshopLocked ? `${t('home.workshop')} (${t('common.locked')})` : undefined,
       onClick: () => openWorkshopIntro(app, () => app.nav.workshop()),
     });
+    if (workshopLocked) workshop.appendChild(h('span', { class: 'home__lock' }, icon('lock')));
     const myHome = button({
       label: t('home.myHome'),
-      icon: 'palette',
+      icon: 'myHome',
       tone: 'secondary',
       className: 'home__side',
       onClick: () => app.nav.myHome(),

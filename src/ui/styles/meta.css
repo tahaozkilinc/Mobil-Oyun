@@ -304,14 +304,45 @@
 
 .home__side.btn {
   flex-direction: column;
-  gap: 0;
-  min-width: 76px;
-  padding: 4px 8px 6px;
-  font-size: 12px;
+  gap: 2px;
+  min-width: 84px;
+  min-height: 64px;
+  padding: 6px 10px 8px;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  text-shadow:
+    0 1px 0 rgba(16, 20, 36, 0.6),
+    0 2px 2px rgba(16, 20, 36, 0.35);
 }
 
 .home__side .icon {
-  font-size: 26px;
+  font-size: 30px;
+}
+
+/* A locked side button keeps its own icon and wears a small padlock badge. */
+.home__side.is-locked {
+  filter: saturate(0.55) brightness(0.95);
+}
+.home__lock {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--c-ink);
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ffe38f, #f5b82e);
+  color: var(--c-ink);
+  --icon-detail: #f5b82e;
+  box-shadow: 0 2px 0 rgba(16, 20, 36, 0.45);
+}
+.home__lock .icon {
+  font-size: 15px;
+}
+.home__lock .icon svg {
+  filter: none;
 }
 
 .home__playbtn.btn {
