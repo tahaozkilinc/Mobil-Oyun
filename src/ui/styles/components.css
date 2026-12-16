@@ -220,6 +220,7 @@
   line-height: 1.35;
   overflow-y: auto;
   max-height: calc(100vh - 260px);
+  padding-bottom: 6px;
 }
 
 .panel__body p {

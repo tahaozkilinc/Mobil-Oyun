@@ -547,22 +547,71 @@
 
 /* ---- Settings ----------------------------------------------------------------------------------------- */
 
-.settings__buttons {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+.settings__heading {
+  margin: 16px 0 8px;
+  color: var(--s-textOnLight);
+  font-size: var(--fs-md);
+  font-weight: var(--w-heavy);
+}
+
+/* Purchases: two buttons of one width, stacked, so nothing lines up oddly. */
+.settings__shop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
-  margin: 14px 0 8px;
+  margin: 0 0 6px;
+}
+
+.settings__shop .btn {
+  width: 100%;
 }
 
 .settings__footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-top: 10px;
+  gap: 4px 10px;
+  margin-top: 14px;
+  padding-top: 8px;
+  border-top: 2px dashed rgba(32, 38, 58, 0.12);
   color: var(--s-textMuted);
   font-size: var(--fs-xs);
+}
+
+/* Text-style button for rare or risky actions: no 3D slab, still a 44px target. */
+.link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--c-cobalt);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: var(--w-heavy);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.link-btn .icon svg {
+  filter: none;
+}
+
+.link-btn:hover {
+  background: rgba(32, 38, 58, 0.06);
+}
+
+.link-btn:focus-visible {
+  outline: 4px solid var(--s-focus);
+  outline-offset: 2px;
+}
+
+.link-btn--danger {
+  color: var(--c-tulip);
 }
 
 /* ---- Mock ad (clearly labelled, never real) -------------------------------------------------------------- */

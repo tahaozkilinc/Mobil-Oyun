@@ -121,6 +121,7 @@ export const tr = {
   'settings.removeAds': 'Reklamları kaldır',
   'settings.restorePurchases': 'Satın alımları geri yükle',
   'settings.version': 'Sürüm {v}',
+  'settings.purchases': 'Satın almalar',
   'settings.resetProgress': 'İlerlemeyi sıfırla',
   'settings.resetConfirm': 'Tüm ilerleme silinecek. Emin misin?',
 

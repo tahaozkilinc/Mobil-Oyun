@@ -4,7 +4,7 @@ import { setLocale, t } from '../../i18n';
 import { grantProduct } from '../../meta/collection';
 import type { AssistLevel } from '../../meta/save';
 import { productName } from '../presenters';
-import { button, openPanel, segmented, toast, toggleRow, volumeRows } from '../components';
+import { button, icon, openPanel, segmented, toast, toggleRow, volumeRows } from '../components';
 import { h } from '../dom';
 
 export const APP_VERSION = '0.9.0';
@@ -47,12 +47,17 @@ export function openSettings(app: AppServices, onChanged?: () => void): void {
       });
     },
   });
-  const reset = button({
-    label: t('settings.resetProgress'),
-    tone: 'danger',
-    size: 'sm',
-    onClick: () => confirmReset(app, () => void panel.close()),
-  });
+  // A quiet text button: resetting is rare and must never look like the main action.
+  const reset = h(
+    'button',
+    {
+      class: 'link-btn link-btn--danger',
+      attrs: { type: 'button' },
+      on: { click: () => confirmReset(app, () => void panel.close()) },
+    },
+    icon('scrap'),
+    h('span', { text: t('settings.resetProgress') }),
+  );
   const body = h(
     'div',
     { class: 'settings' },
@@ -88,11 +93,12 @@ export function openSettings(app: AppServices, onChanged?: () => void): void {
         void panel.close().then(() => openSettings(app, onChanged));
       },
     ),
-    h('div', { class: 'settings__buttons' }, removeAds, restore),
+    h('h3', { class: 'settings__heading', text: t('settings.purchases') }),
+    h('div', { class: 'settings__shop' }, removeAds, restore),
     h(
       'div',
       { class: 'settings__footer' },
-      h('span', { text: t('settings.version', { v: APP_VERSION }) }),
+      h('span', { class: 'settings__version', text: t('settings.version', { v: APP_VERSION }) }),
       reset,
     ),
   );
