@@ -144,7 +144,8 @@ export const en: Messages = {
   'intro.cat.title': 'A cat drops by',
   'intro.cat.body': 'The cat curls up in a gap. If your piece goes there, wait a bit, then tap it.',
   'intro.wetSaw.title': 'Wet saw',
-  'intro.wetSaw.body': 'Draw a corner: an L cut comes out in one go.',
+  'intro.wetSaw.body':
+    'A wall column sits on the tile! Draw a line with a corner: the L cut notches the tile around it.',
   'intro.grinder.title': 'Angle grinder',
   'intro.grinder.body': 'Draw a curve to trace pool and centre stone edges in one go.',
   'intro.laser.title': 'Laser',

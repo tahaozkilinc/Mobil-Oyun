@@ -146,7 +146,8 @@ export const tr = {
   'intro.cat.title': 'Pisi geldi',
   'intro.cat.body': 'Kedi bir boşluğa kıvrılıp uyur. Parçan oraya gidecekse biraz bekle, sonra dokun.',
   'intro.wetSaw.title': 'Islak kesme makinesi',
-  'intro.wetSaw.body': 'Köşeli bir çizgi çiz: L kesim tek hamlede çıkar.',
+  'intro.wetSaw.body':
+    'Duvardaki kiriş fayansa denk geldi! Köşeli bir çizgi çiz: L kesimle fayansı kirişin etrafından oy.',
   'intro.grinder.title': 'Avuç taşlama',
   'intro.grinder.body': 'Kavisli çiz: havuz ve göbek taşı kenarlarını tek seferde oy.',
   'intro.laser.title': 'Lazer',

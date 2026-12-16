@@ -1,9 +1,15 @@
 /* ---- Layers ------------------------------------------------------------------------------------ */
 
+/* Drawn at --ui-scale: laid out at window size / scale, then scaled to fill the game area. */
 .ui-layer,
 .overlay-layer {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 0;
+  width: calc(100% / var(--ui-scale));
+  height: calc(100% / var(--ui-scale));
+  transform: scale(var(--ui-scale));
+  transform-origin: 0 0;
   pointer-events: none;
 }
 
@@ -22,8 +28,7 @@
   inset: 0;
   display: flex;
   flex-direction: column;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-    env(safe-area-inset-left);
+  padding: var(--sa-top) var(--sa-right) var(--sa-bottom) var(--sa-left);
   pointer-events: none;
 }
 
@@ -630,7 +635,7 @@
   align-items: center;
   justify-content: center;
   gap: 18px;
-  padding: calc(env(safe-area-inset-top) + 20px) 24px calc(env(safe-area-inset-bottom) + 20px);
+  padding: calc(var(--sa-top) + 20px) 24px calc(var(--sa-bottom) + 20px);
   background: repeating-linear-gradient(45deg, #1b2240 0 22px, #212a4d 22px 44px);
   color: #fff;
   opacity: 0;
@@ -678,7 +683,7 @@
 
 .ad-mock__close {
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 14px);
+  top: calc(var(--sa-top) + 14px);
   right: 14px;
 }
 

@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { renderScale } from './scale';
 import type { ButtonToneName } from './tokens';
 import type { Child } from './dom';
 import { h, nextFrame, sleep } from './dom';
@@ -188,7 +189,8 @@ export function toast(text: string, tone: 'info' | 'warn' | 'good' = 'info', ms 
  */
 export function clientToLocal(el: HTMLElement, x: number, y: number): { x: number; y: number } {
   const rect = el.getBoundingClientRect();
-  return { x: x - rect.left, y: y - rect.top };
+  const scale = renderScale(el);
+  return { x: (x - rect.left) / scale, y: (y - rect.top) / scale };
 }
 
 /** Bouncy text that rises from a screen point and fades ("Mukemmel!", "+3"). */
@@ -320,15 +322,15 @@ export function volumeRows(
  * Returns a wrapper holding the arrows and the list.
  */
 export function horizontalScroller(list: HTMLElement): HTMLElement {
-  let drag: { id: number; x: number; left: number; moved: boolean } | null = null;
+  let drag: { id: number; x: number; left: number; moved: boolean; scale: number } | null = null;
   let swallowClick = false;
   list.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'mouse' || e.button !== 0) return;
-    drag = { id: e.pointerId, x: e.clientX, left: list.scrollLeft, moved: false };
+    drag = { id: e.pointerId, x: e.clientX, left: list.scrollLeft, moved: false, scale: renderScale(list) };
   });
   list.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
-    const dx = e.clientX - drag.x;
+    const dx = (e.clientX - drag.x) / drag.scale;
     if (!drag.moved && Math.abs(dx) > 6) {
       drag.moved = true;
       list.setPointerCapture(e.pointerId);

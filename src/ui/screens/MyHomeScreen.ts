@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { uiScale } from '../scale';
 import type { AppServices, Screen } from '../../app/types';
 import { t } from '../../i18n';
 import type { MessageKey } from '../../i18n';
@@ -22,11 +23,11 @@ import { productName } from '../presenters';
 import { PRODUCTS } from '../../services/purchases';
 import { button, horizontalScroller, icon, segmented, toast } from '../components';
 import { h } from '../dom';
-import { layout } from '../tokens';
 
 const STAGE = { center: new THREE.Vector3(0, 0, 0), width: 6.8, depth: 5.8, maxScale: 1.9 };
-const TOP_UI = layout.hudHeight + 64;
-const BOTTOM_UI = 236;
+/** Gaps the camera keeps from the tabs above and the pattern panel below, in layout px. */
+const TOP_GAP = 10;
+const BOTTOM_GAP = 22;
 
 /** A campaign room with every gap filled in, so the player sees a finished floor in their pattern. */
 function finishedRoom(level: LevelDef): LevelDef {
@@ -43,6 +44,8 @@ function finishedRoom(level: LevelDef): LevelDef {
  */
 export class MyHomeScreen implements Screen {
   private readonly root: HTMLElement;
+  private readonly tabsEl: HTMLElement;
+  private readonly panelEl: HTMLElement;
   private readonly cards = new Map<PatternId, HTMLElement>();
   private readonly coinText: HTMLElement;
   private readonly countText: HTMLElement;
@@ -90,6 +93,8 @@ export class MyHomeScreen implements Screen {
       strip.appendChild(h('li', {}, card));
     }
 
+    this.tabsEl = h('div', { class: 'myhome__tabs' }, tabs);
+    this.panelEl = h('div', { class: 'myhome__panel' }, this.actions, horizontalScroller(strip));
     this.root = h(
       'div',
       { class: 'screen screen--myhome' },
@@ -111,12 +116,12 @@ export class MyHomeScreen implements Screen {
         ),
         h('div', { class: 'coin-chip' }, icon('coin', 'coin-chip__icon'), this.coinText),
       ),
-      h('div', { class: 'myhome__tabs' }, tabs),
-      h('div', { class: 'myhome__panel' }, this.actions, horizontalScroller(strip)),
+      this.tabsEl,
+      this.panelEl,
     );
     app.ui.appendChild(this.root);
     app.view.sway = 0;
-    app.view.setMargins({ top: TOP_UI + 8, bottom: BOTTOM_UI, left: 10, right: 10 });
+    this.applyMargins();
     this.refreshCards();
     void this.showRoom(this.room);
   }
@@ -250,6 +255,25 @@ export class MyHomeScreen implements Screen {
       }
     }
     this.actions.replaceChildren(...buttons);
+  }
+
+  relayout(): void {
+    this.applyMargins();
+  }
+
+  /** Keeps the room preview between the room tabs and the pattern panel. */
+  private applyMargins(): void {
+    const stage = this.app.view.canvas.getBoundingClientRect();
+    const tabs = this.tabsEl.getBoundingClientRect();
+    const panel = this.panelEl.getBoundingClientRect();
+    if (stage.height <= 0 || tabs.height <= 0 || panel.height <= 0) return;
+    const scale = uiScale();
+    this.app.view.setMargins({
+      top: Math.max(0, tabs.bottom - stage.top) + TOP_GAP * scale,
+      bottom: Math.max(0, stage.bottom - panel.top) + BOTTOM_GAP * scale,
+      left: 10,
+      right: 10,
+    });
   }
 
   dispose(): void {

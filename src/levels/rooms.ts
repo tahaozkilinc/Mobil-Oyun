@@ -48,6 +48,24 @@ const COURTYARD_COLUMN_INSET_MIN = 0.5;
 const COURTYARD_COLUMN_INSET_MAX = 1;
 const COURTYARD_COLUMN_FROM_BACK = 1.125;
 const MAX_GRID_OFFSET = 0.875;
+/** Wall columns ("kiris"): how many, how wide along the wall and how far they stand out of it. */
+const MAX_BEAMS = 3;
+const BEAM_WIDTH_MIN = 0.375;
+const BEAM_WIDTH_MAX = 0.875;
+const BEAM_DEPTH_MIN = 0.25;
+const BEAM_DEPTH_MAX = 0.5;
+/** Every beam face keeps this far from a tile joint, so the tiles beside it get a real notch. */
+const BEAM_JOINT_CLEARANCE = 1 / 8;
+const BEAM_CORNER_CLEARANCE = 0.375;
+const BEAM_SPACING = 0.5;
+/** Side-wall beams stay this far back from the open front of the room so they hide no tiles. */
+const BEAM_FRONT_CLEARANCE = 1;
+/** Half-width of the back wall kept free for the window. */
+const BEAM_WINDOW_CLEAR = 0.85;
+const BEAM_WINDOW_MIN_WALL = 2;
+const CORNER_BEAM_CHANCE = 0.5;
+const CORNER_BEAM_SIZES = [0.5, 0.625, 0.75];
+const BEAM_ATTEMPTS = 24;
 
 export interface RoomSize {
   readonly width: number;
@@ -122,6 +140,87 @@ function columns(rng: Rng, w: number, h: number): Draft {
       );
     });
     if (!overlaps) obstacles.push({ kind: 'column', shape: rectShape(x, y, size, size) });
+  }
+  return { outline: rectRing(0, 0, w, h), obstacles, circles: [] };
+}
+
+/** Distance from a coordinate to the nearest tile joint of a grid starting at origin. */
+function jointDistance(v: number, origin: number): number {
+  const f = (((v - origin) % 1) + 1) % 1;
+  return Math.min(f, 1 - f);
+}
+
+function boxesClash(a: Shape, b: Shape, spacing: number): boolean {
+  const p = boundsOf(a.outer);
+  const q = boundsOf(b.outer);
+  return (
+    p.minX < q.maxX + spacing &&
+    p.maxX > q.minX - spacing &&
+    p.minY < q.maxY + spacing &&
+    p.maxY > q.minY - spacing
+  );
+}
+
+/**
+ * A room with concrete columns built into its walls and corners. Each one straddles a tile joint, so
+ * the tiles on both sides of it need a corner notch (wet saw).
+ */
+function beams(rng: Rng, w: number, h: number, gridOrigin: Vec2): Draft {
+  const obstacles: ObstacleDef[] = [];
+  const add = (shape: Shape): boolean => {
+    if (obstacles.some((o) => boxesClash(o.shape, shape, BEAM_SPACING))) return false;
+    obstacles.push({ kind: 'beam', shape });
+    return true;
+  };
+  if (rng.chance(CORNER_BEAM_CHANCE)) {
+    const left = rng.chance(0.5);
+    const size = rng
+      .shuffle(CORNER_BEAM_SIZES)
+      .find(
+        (s) =>
+          jointDistance(left ? s : w - s, gridOrigin.x) >= BEAM_JOINT_CLEARANCE &&
+          jointDistance(h - s, gridOrigin.y) >= BEAM_JOINT_CLEARANCE,
+      );
+    if (size) add(rectShape(left ? 0 : w - size, h - size, size, size));
+  }
+  const wanted = obstacles.length + rng.int(1, MAX_BEAMS - obstacles.length);
+  for (let attempt = 0; attempt < BEAM_ATTEMPTS && obstacles.length < wanted; attempt++) {
+    const wall = rng.pick(['back', 'back', 'left', 'right'] as const);
+    const along = wall === 'back' ? w : h;
+    const alongOrigin = wall === 'back' ? gridOrigin.x : gridOrigin.y;
+    const width = rng.stepped(BEAM_WIDTH_MIN, BEAM_WIDTH_MAX, LAYOUT_STEP);
+    const depth = rng.stepped(BEAM_DEPTH_MIN, BEAM_DEPTH_MAX, LAYOUT_STEP);
+    const low = wall === 'back' ? BEAM_CORNER_CLEARANCE : BEAM_FRONT_CLEARANCE;
+    const high = along - BEAM_CORNER_CLEARANCE;
+    // Joints the beam can straddle, then a start that leaves both faces clear of joints.
+    const joints: number[] = [];
+    for (let k = Math.ceil(low - alongOrigin); alongOrigin + k < high; k++) {
+      const x = alongOrigin + k;
+      if (x > low + BEAM_JOINT_CLEARANCE && x < high - BEAM_JOINT_CLEARANCE) joints.push(x);
+    }
+    if (joints.length === 0) continue;
+    const joint = rng.pick(joints);
+    const start = joint - rng.stepped(BEAM_JOINT_CLEARANCE, width - BEAM_JOINT_CLEARANCE, LAYOUT_STEP);
+    if (start < low || start + width > high) continue;
+    if (jointDistance(start, alongOrigin) < BEAM_JOINT_CLEARANCE) continue;
+    if (jointDistance(start + width, alongOrigin) < BEAM_JOINT_CLEARANCE) continue;
+    if (
+      wall === 'back' &&
+      w >= BEAM_WINDOW_MIN_WALL &&
+      start < w / 2 + BEAM_WINDOW_CLEAR &&
+      start + width > w / 2 - BEAM_WINDOW_CLEAR
+    ) {
+      continue;
+    }
+    const face = wall === 'back' ? h - depth : wall === 'left' ? depth : w - depth;
+    if (jointDistance(face, wall === 'back' ? gridOrigin.y : gridOrigin.x) < BEAM_JOINT_CLEARANCE) continue;
+    const shape =
+      wall === 'back'
+        ? rectShape(start, h - depth, width, depth)
+        : wall === 'left'
+          ? rectShape(0, start, depth, width)
+          : rectShape(w - depth, start, depth, width);
+    add(shape);
   }
   return { outline: rectRing(0, 0, w, h), obstacles, circles: [] };
 }
@@ -238,6 +337,8 @@ function draftRoom(archetype: Archetype, rng: Rng, size: RoomSize, gridOrigin: V
       return lshape(rng, w, h);
     case 'slanted':
       return slanted(rng, w, h);
+    case 'beams':
+      return beams(rng, w, h, gridOrigin);
     case 'columns':
       return columns(rng, w, h);
     case 'pool':

@@ -13,7 +13,8 @@ export type Material = 'ceramic' | 'glass';
 
 export type Thickness = 'standard' | 'thick';
 
-export type Archetype = 'rect' | 'lshape' | 'columns' | 'slanted' | 'pool' | 'hamam' | 'pipes' | 'courtyard';
+export type Archetype =
+  'rect' | 'lshape' | 'beams' | 'columns' | 'slanted' | 'pool' | 'hamam' | 'pipes' | 'courtyard';
 
 export type Mechanic = 'cutLimit' | 'pattern' | 'thickness' | 'broken' | 'glass' | 'cat';
 
@@ -44,7 +45,8 @@ export type RoomKind =
   | 'shop'
   | 'garden';
 
-export type ObstacleKind = 'column' | 'pool' | 'pipe' | 'drain' | 'stone' | 'box' | 'fountain';
+/** 'beam' is a structural column built into a wall or a corner: the tiles next to it need notches. */
+export type ObstacleKind = 'column' | 'beam' | 'pool' | 'pipe' | 'drain' | 'stone' | 'box' | 'fountain';
 
 export interface ObstacleDef {
   readonly kind: ObstacleKind;

@@ -109,6 +109,7 @@ export const DEFAULT_THEME: SceneTheme = {
     waterDeep: '#1d8fb8',
     stone: '#e9e1d3',
     column: '#f2ebe0',
+    beam: '#d6cdbf',
     pipe: '#b9c2cc',
     metal: '#d5dbe3',
     plant: palette.emerald,

@@ -1,4 +1,5 @@
 import { App as CapApp } from '@capacitor/app';
+import { applyUiScale } from '../ui/scale';
 import { Capacitor } from '@capacitor/core';
 import { AudioEngine } from '../audio/AudioEngine';
 import type { LevelOutcome } from '../game/GameController';
@@ -69,6 +70,13 @@ export class App implements AppServices {
     this.overlay = h('div', { class: 'overlay-layer' });
     const live = h('div', { class: 'sr-only', attrs: { 'aria-live': 'polite', 'aria-atomic': 'true' } });
     root.append(stage, this.ui, this.overlay, live);
+    applyUiScale(root);
+    // Rotation, folding, split screen and window resizes: rescale the interface, then let the
+    // screen re-measure its HUD so the 3D view stays clear of it.
+    new ResizeObserver(() => {
+      applyUiScale(root);
+      requestAnimationFrame(() => this.screen?.relayout?.());
+    }).observe(root);
     setOverlayLayer(this.overlay);
     setLiveRegion(live);
     setPressFeedback(() => {

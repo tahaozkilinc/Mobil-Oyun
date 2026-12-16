@@ -10,7 +10,19 @@ import { syncLightUniforms } from './toonMaterial';
 export const CAMERA_PITCH_DEG = 55;
 const FOV = 30;
 const MAX_DPR = 2;
+/** Phones with little memory or few cores start, and stay, at a lower resolution ceiling. */
+const LOW_END_MAX_DPR = 1.5;
+const LOW_END_MEMORY_GB = 3;
+const LOW_END_CORES = 4;
 const MIN_DPR = 1;
+
+function isLowEndDevice(): boolean {
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  return (nav.deviceMemory ?? 8) <= LOW_END_MEMORY_GB || (nav.hardwareConcurrency || 8) <= LOW_END_CORES;
+}
+
+const lowEnd = typeof navigator !== 'undefined' && isLowEndDevice();
+const dprCeiling = (): number => Math.min(window.devicePixelRatio || 1, lowEnd ? LOW_END_MAX_DPR : MAX_DPR);
 /** Frame interval (ms) above which resolution is lowered (a missed 60 Hz frame). */
 const SLOW_FRAME_MS = 21;
 /** Per-frame CPU work (ms) below which resolution may climb back. */
@@ -71,7 +83,7 @@ export class SceneView {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setClearColor(0x000000, 0);
-    this.dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+    this.dpr = Math.max(MIN_DPR, dprCeiling());
     this.renderer.setPixelRatio(this.dpr);
     this.canvas = this.renderer.domElement;
     this.canvas.style.display = 'block';
@@ -137,6 +149,23 @@ export class SceneView {
     const v = world.clone().project(this.camera);
     const rect = this.canvas.getBoundingClientRect();
     return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
+  }
+
+  /** Client-pixel box around the points the camera frames (room and bench), for layout checks. */
+  frameRect(): { left: number; top: number; right: number; bottom: number } | null {
+    if (this.framePoints.length === 0) return null;
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    for (const p of this.framePoints) {
+      const c = this.toClient(p);
+      left = Math.min(left, c.x);
+      right = Math.max(right, c.x);
+      top = Math.min(top, c.y);
+      bottom = Math.max(bottom, c.y);
+    }
+    return { left, top, right, bottom };
   }
 
   shake(amount: number): void {
@@ -226,7 +255,7 @@ export class SceneView {
     const slowShare = this.governorSlow / this.governorTime;
     this.governorTime = 0;
     this.governorSlow = 0;
-    const maxDpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+    const maxDpr = Math.max(MIN_DPR, dprCeiling());
     let next = this.dpr;
     if (slowShare > 0.6) next = Math.max(MIN_DPR, this.dpr - 0.25);
     else if (slowShare === 0 && this.statsValue.workMs < LIGHT_WORK_MS)

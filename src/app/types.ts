@@ -37,4 +37,6 @@ export interface Navigator {
 
 export interface Screen {
   dispose(): void;
+  /** Called after the window or the interface scale changed size. */
+  relayout?(): void;
 }

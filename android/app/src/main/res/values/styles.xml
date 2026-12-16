@@ -13,6 +13,8 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Behind the system bars on older WebViews: the game's own cobalt, never a white strip. -->
+        <item name="android:windowBackground">@color/gameBackground</item>
     </style>
 
 

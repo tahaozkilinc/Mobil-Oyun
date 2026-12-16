@@ -43,6 +43,10 @@ const OBSTACLE_AO_WIDTH = 0.2;
 const SLOT_MARKER_WIDTH = 0.055;
 const COLUMN_HEIGHT = 0.95;
 const BOX_HEIGHT = 0.42;
+/** Wall columns rise a little above the back wall so they read as structure, not as wall. */
+const BEAM_HEIGHT = BACK_WALL_HEIGHT + 0.04;
+/** Columns on the cut-away side walls are cut away with them, so they hide no tiles behind them. */
+const BEAM_CUTAWAY_HEIGHT = LOW_WALL_HEIGHT + 0.14;
 const STONE_HEIGHT = 0.2;
 const POOL_WATER_Y = -0.14;
 const WINDOW_MIN_WALL = 2;
@@ -391,6 +395,17 @@ export class RoomView {
         this.outlined(g, [
           createToonMaterial({ color: props.stone }),
           createToonMaterial({ color: props.column }),
+        ]);
+        break;
+      }
+      case 'beam': {
+        const wall = t.wall[this.level.roomKind];
+        const onBackWall = boundsOf(o.shape.outer).maxY >= this.level.room.bounds.maxY - 1e-6;
+        const height = onBackWall ? BEAM_HEIGHT : BEAM_CUTAWAY_HEIGHT;
+        const g = extrudeShape(o.shape, { height, bevel: 0.03, bevelSegments: 2 });
+        this.outlined(g, [
+          createToonMaterial({ color: wall.trim, gloss: 0.5 }),
+          createToonMaterial({ color: props.beam, gloss: 0.25, rim: 0.2 }),
         ]);
         break;
       }

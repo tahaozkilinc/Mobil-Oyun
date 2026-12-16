@@ -1,4 +1,5 @@
 import type { AppServices, Screen } from '../../app/types';
+import { uiScale } from '../scale';
 import type { GameContext, HudState, LevelOutcome } from '../../game/GameController';
 import { GameController } from '../../game/GameController';
 import { ASSIST_PRESETS } from '../../geometry/snap';
@@ -23,7 +24,6 @@ import {
 } from '../components';
 import { clear, h } from '../dom';
 import { portrait } from '../portraits';
-import { layout } from '../tokens';
 
 export interface LevelScreenOptions {
   readonly level: LevelDef;
@@ -80,11 +80,12 @@ const INTRO_ICON: Readonly<Record<Mechanic | ToolId | Tiling, IconName>> = {
   grinder: 'grinder',
   laser: 'laser',
 };
-/** Bench info strip + toolbar height, in px; the camera keeps the bench above it. */
-const BOTTOM_UI = layout.toolbarHeight + 40;
+/** Gap the camera keeps above the toolbar (bench info strip included), in layout px. */
+const BOTTOM_GAP = 10;
 /** Coins a hint costs once the free one and the stock are used up (store builds have no ads). */
 const HINT_COIN_PRICE = 40;
-const TOP_UI = layout.hudHeight + 56;
+/** Gap the camera keeps below the HUD, in layout px (room for the progress toasts). */
+const TOP_GAP = 56;
 
 /**
  * One level on screen: the HUD, the toolbar, tutorial cards and the pause and out-of-material
@@ -93,6 +94,8 @@ const TOP_UI = layout.hudHeight + 56;
 export class LevelScreen implements Screen {
   readonly game: GameController;
   private readonly root: HTMLElement;
+  private readonly hudEl: HTMLElement;
+  private readonly toolbarEl: HTMLElement;
   private readonly progressFill: HTMLElement;
   private readonly progressText: HTMLElement;
   private readonly cutsChip: HTMLElement;
@@ -209,7 +212,9 @@ export class LevelScreen implements Screen {
 
     app.view.canvas.setAttribute('aria-label', t('a11y.canvas'));
     app.view.canvas.setAttribute('role', 'img');
-    app.view.setMargins({ top: TOP_UI + safeTop(), bottom: BOTTOM_UI + safeBottom(), left: 6, right: 6 });
+    this.hudEl = hud;
+    this.toolbarEl = toolbar;
+    this.applyMargins();
 
     const context: GameContext = {
       view: app.view,
@@ -245,6 +250,25 @@ export class LevelScreen implements Screen {
     await this.showIntro();
     if (this.disposed) return;
     await this.game.start();
+  }
+
+  relayout(): void {
+    this.applyMargins();
+  }
+
+  /** Keeps the room and the bench between the HUD and the toolbar, wherever they really are. */
+  private applyMargins(): void {
+    const stage = this.app.view.canvas.getBoundingClientRect();
+    const hud = this.hudEl.getBoundingClientRect();
+    const bar = this.toolbarEl.getBoundingClientRect();
+    if (stage.height <= 0 || hud.height <= 0 || bar.height <= 0) return;
+    const scale = uiScale();
+    this.app.view.setMargins({
+      top: Math.max(0, hud.bottom - stage.top) + TOP_GAP * scale,
+      bottom: Math.max(0, stage.bottom - bar.top) + BOTTOM_GAP * scale,
+      left: 6,
+      right: 6,
+    });
   }
 
   dispose(): void {
@@ -584,15 +608,3 @@ export class LevelScreen implements Screen {
     this.options.onOutcome(outcome, this);
   }
 }
-
-function safeInset(name: 'top' | 'bottom'): number {
-  const probe = document.createElement('div');
-  probe.style.cssText = `position:fixed;${name}:0;height:env(safe-area-inset-${name});visibility:hidden;pointer-events:none`;
-  document.body.appendChild(probe);
-  const value = probe.getBoundingClientRect().height;
-  probe.remove();
-  return value;
-}
-
-const safeTop = (): number => safeInset('top');
-const safeBottom = (): number => safeInset('bottom');

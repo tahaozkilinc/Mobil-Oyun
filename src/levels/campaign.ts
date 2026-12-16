@@ -78,22 +78,22 @@ export const HOUSES: readonly HousePlan[] = [
   },
   {
     rooms: ['bathroom', 'terrace', 'kitchen', 'hallway', 'balcony', 'shop'],
-    archetypes: ['slanted', 'lshape', 'rect'],
+    archetypes: ['beams', 'slanted', 'lshape', 'rect'],
+    unlocks: 'wetSaw',
   },
   {
     rooms: ['cafe', 'kitchen', 'bathroom', 'cafe', 'hallway', 'cafe'],
-    archetypes: ['slanted', 'rect', 'lshape'],
+    archetypes: ['slanted', 'beams', 'rect', 'lshape'],
     introductions: { 1: 'pattern' },
   },
   {
     rooms: ['livingRoom', 'kitchen', 'bathroom', 'hallway', 'shop', 'livingRoom'],
-    archetypes: ['columns', 'lshape', 'rect'],
-    unlocks: 'wetSaw',
+    archetypes: ['columns', 'beams', 'lshape', 'rect'],
     introductions: { 2: 'thickness' },
   },
   {
     rooms: ['shop', 'bathroom', 'kitchen', 'terrace', 'hallway', 'shop'],
-    archetypes: ['columns', 'slanted', 'lshape'],
+    archetypes: ['beams', 'columns', 'slanted', 'lshape'],
     introductions: { 1: 'broken' },
   },
   {
@@ -113,7 +113,7 @@ export const HOUSES: readonly HousePlan[] = [
   },
   {
     rooms: ['cafe', 'garden', 'kitchen', 'cafe', 'terrace', 'cafe'],
-    archetypes: ['columns', 'pool', 'lshape', 'slanted'],
+    archetypes: ['columns', 'pool', 'beams', 'lshape', 'slanted'],
     introductions: { 0: 'cat' },
   },
   {
@@ -131,7 +131,7 @@ export const HOUSES: readonly HousePlan[] = [
   },
   {
     rooms: ['cafe', 'shop', 'cafe', 'kitchen', 'cafe', 'shop'],
-    archetypes: ['columns', 'pipes', 'lshape', 'slanted'],
+    archetypes: ['beams', 'pipes', 'lshape', 'slanted', 'columns'],
   },
   {
     rooms: ['courtyard', 'garden', 'courtyard', 'terrace', 'courtyard', 'courtyard'],
@@ -168,7 +168,7 @@ export const HOUSES: readonly HousePlan[] = [
   },
   {
     rooms: ['shop', 'bathroom', 'shop', 'hallway', 'cafe', 'shop'],
-    archetypes: ['columns', 'pipes', 'slanted', 'lshape', 'rect'],
+    archetypes: ['columns', 'pipes', 'beams', 'slanted', 'lshape', 'rect'],
   },
   {
     rooms: ['terrace', 'kitchen', 'garden', 'poolside', 'bathroom', 'terrace'],
@@ -176,12 +176,13 @@ export const HOUSES: readonly HousePlan[] = [
   },
   {
     rooms: ['livingRoom', 'bathroom', 'kitchen', 'balcony', 'courtyard', 'garden'],
-    archetypes: ['columns', 'pipes', 'pool', 'hamam', 'courtyard', 'lshape', 'slanted'],
+    archetypes: ['columns', 'pipes', 'pool', 'beams', 'hamam', 'courtyard', 'lshape', 'slanted'],
   },
 ];
 
 /** The tool an archetype is built to exercise once that tool is available. */
 const ARCHETYPE_TOOL: Partial<Record<Archetype, ToolId>> = {
+  beams: 'wetSaw',
   columns: 'wetSaw',
   pool: 'grinder',
   hamam: 'grinder',
