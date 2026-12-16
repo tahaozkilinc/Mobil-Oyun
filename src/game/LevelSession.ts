@@ -137,7 +137,8 @@ function cloneState(s: State): State {
  */
 export class LevelSession {
   readonly level: LevelDef;
-  readonly assist: AssistSettings;
+  /** Snapping strength; the player can change it mid-level from the toolbar. */
+  assist: AssistSettings;
   private readonly targets: Map<string, FitTarget>;
   private readonly magnetSlots: Map<string, MagnetSlot>;
   private readonly holeRadii: number[];

@@ -50,6 +50,8 @@ export class BenchView {
   private readonly queueStack = new THREE.Group();
   private readonly disposables: { dispose(): void }[] = [];
   private pieces: BenchPiece[] = [];
+  private readonly frames = new Map<string, BenchFrame>();
+  private readonly queueMaterial = createToonMaterial({ color: theme().tile.body, gloss: 0.4 });
   private activeId: string | null = null;
 
   constructor() {
@@ -141,6 +143,11 @@ export class BenchView {
     return this.pieces;
   }
 
+  /** The frame a piece was given by the last arrange call. */
+  frameOf(id: string): BenchFrame | null {
+    return this.frames.get(id) ?? null;
+  }
+
   /**
    * Arranges pieces: the active one on the mat, the rest in the tray in bench order. Pieces that
    * are new to the bench are added; ones no longer listed are left to the caller (they fly away).
@@ -150,8 +157,10 @@ export class BenchView {
     activeId: string | null,
     animator: Animator | null,
     duration = 0.32,
+    skip: ReadonlySet<string> = new Set(),
   ): Promise<void> {
     this.pieces = [...pieces];
+    this.frames.clear();
     this.activeId = activeId && pieces.some((p) => p.id === activeId) ? activeId : (pieces[0]?.id ?? null);
     const jobs: Promise<void>[] = [];
     let tray = 0;
@@ -161,11 +170,13 @@ export class BenchView {
         isActive ? 'active' : tray++,
         isActive ? piece.frameBounds : shapeBounds(piece.mesh.shape),
       );
+      this.frames.set(piece.id, frame);
       const mesh = piece.mesh;
       if (mesh.parent !== this.group) {
         this.group.attach(mesh);
       }
       mesh.setWorldScale(frame.scale * this.group.scale.x);
+      if (skip.has(piece.id)) continue;
       if (!animator || duration <= 0) {
         mesh.position.copy(frame.position);
         mesh.scale.setScalar(frame.scale);
@@ -194,8 +205,7 @@ export class BenchView {
       if (child instanceof THREE.Mesh) child.geometry.dispose();
     }
     const shown = Math.min(count, MAX_QUEUE_SHOWN);
-    const material = createToonMaterial({ color: theme().tile.body, gloss: 0.4 });
-    this.disposables.push(material);
+    const material = this.queueMaterial;
     for (let i = 0; i < shown; i++) {
       const g = new RoundedBoxGeometry(QUEUE.size, 0.06, QUEUE.size, 2, 0.02);
       const mesh = new THREE.Mesh(g, material);
@@ -242,6 +252,7 @@ export class BenchView {
 
   dispose(): void {
     this.setQueue(0);
+    this.queueMaterial.dispose();
     for (const d of this.disposables) d.dispose();
     this.group.removeFromParent();
   }

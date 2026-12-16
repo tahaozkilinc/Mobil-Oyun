@@ -1,4 +1,4 @@
-import type { RoomKind } from '../levels/types';
+import type { RoomKind, ToolId } from '../levels/types';
 import { palette } from '../ui/tokens';
 
 /**
@@ -45,6 +45,8 @@ export interface SceneTheme {
     readonly good: string;
     readonly miss: string;
   };
+  /** Particle colours sprayed along a fresh cut, per tool (dust, sparks, water, laser glow). */
+  readonly cutFx: Readonly<Record<ToolId, readonly string[]>>;
   readonly props: Readonly<Record<string, string>>;
 }
 
@@ -88,6 +90,12 @@ export const DEFAULT_THEME: SceneTheme = {
   },
   bench: { top: palette.wood, edge: palette.woodDeep, mat: '#2f6f5e', ruler: '#20263a' },
   cutLine: { idle: '#ffffff', perfect: palette.gold, good: palette.emeraldLight, miss: palette.orangeLight },
+  cutFx: {
+    glassCutter: ['#ffffff', '#dfe9f2', '#f3ede2'],
+    wetSaw: ['#9fdcf0', '#e5f6fb', '#d8cfbf'],
+    grinder: ['#ffb347', '#ffe08a', '#ff7a3d'],
+    laser: ['#ff5d6c', '#ffc2c8', '#ffffff'],
+  },
   props: {
     water: '#3fc4e0',
     waterDeep: '#1d8fb8',

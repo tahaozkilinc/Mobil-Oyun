@@ -25,7 +25,7 @@ import {
   createSlotMarkerMaterial,
   createWaterMaterial,
 } from './fxMaterials';
-import type { PieceMesh} from './pieceMesh';
+import type { PieceMesh } from './pieceMesh';
 import { tileHeight, tileMaterials } from './pieceMesh';
 import { theme } from './theme';
 import { blobShadowTexture, wallTileTexture } from './textures';
