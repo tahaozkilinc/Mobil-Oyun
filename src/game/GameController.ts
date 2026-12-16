@@ -16,7 +16,8 @@ import { solveSession } from '../levels/solver';
 import type { LevelDef, SlotDef, ToolId } from '../levels/types';
 import type { PatternId } from '../meta/patterns';
 import { ease, hop } from '../render/anim';
-import { BenchView } from '../render/benchView';
+import type { BenchPiece } from '../render/benchView';
+import { activeFrame, BenchView } from '../render/benchView';
 import { CatView } from '../render/catView';
 import type { CutLineTone } from '../render/cutLine';
 import { CutLine } from '../render/cutLine';
@@ -188,7 +189,10 @@ export class GameController {
     this.listen('pointermove', (e) => this.onMove(e as PointerEvent));
     this.listen('pointerup', (e) => this.onUp(e as PointerEvent));
     this.listen('pointercancel', () => this.cancelStroke());
-    this.listen('pointerleave', () => this.setCursor(''));
+    this.listen('pointerleave', () => {
+      this.setCursor('');
+      this.hoverHint(null);
+    });
   }
 
   /** Brings the first slabs in and captures the "before" picture. */
@@ -354,6 +358,8 @@ export class GameController {
   private onDown(e: PointerEvent): void {
     this.ctx.audio.unlock();
     if (this.stroke || this.locked || this.finished || !e.isPrimary) return;
+    this.hoverId = null;
+    this.hoverLit = false;
     const world = this.planePoint(e);
     const hit = world ? this.bench.pieceAt(world) : null;
     // Touching a spare piece picks it up; anywhere else starts a cut line on the active piece.
@@ -441,7 +447,26 @@ export class GameController {
     const world = this.planePoint(e);
     const hit = world ? this.bench.pieceAt(world) : null;
     this.setCursor(!hit ? '' : hit.id === this.activeId ? 'crosshair' : 'grab');
+    this.hoverHint(hit && hit.id !== this.activeId ? hit.id : null);
   }
+
+  /** Mouse only: resting on a spare piece lights the gap it would fill, if it fits as it is. */
+  private hoverHint(id: string | null): void {
+    if (id === this.hoverId) return;
+    this.hoverId = id;
+    const target = id ? this.session.previewPlace(id) : null;
+    const grade = target ? gradeFit(target.score) : null;
+    if (target && (grade === 'perfect' || grade === 'good')) {
+      this.room.highlightSlot(target.targetId, theme().cutLine[grade]);
+      this.hoverLit = true;
+    } else if (this.hoverLit) {
+      this.room.highlightSlot(null);
+      this.hoverLit = false;
+    }
+  }
+
+  private hoverId: string | null = null;
+  private hoverLit = false;
 
   private setCursor(value: string): void {
     const style = this.ctx.view.canvas.style;
@@ -705,6 +730,15 @@ export class GameController {
     return this.slabBounds.get(piece.slabId) ?? shapeBounds(piece.shape);
   }
 
+  /**
+   * How the active piece is framed on the mat. Normally on its whole raw slab, so the ruler does
+   * not jump between cuts; a small offcut is framed on itself instead, centred and zoomed in, so
+   * precise little cuts stay comfortable.
+   */
+  private activeFrameOf(piece: PieceState): Pick<BenchPiece, 'frameBounds' | 'frameMaxScale'> {
+    return activeFrame(this.frameBoundsOf(piece), shapeBounds(piece.shape));
+  }
+
   private spawnSlab(piece: PieceState): void {
     const mesh = this.meshes.get(piece.id) ?? this.createMesh(piece);
     if (!this.slabBounds.has(piece.slabId)) this.slabBounds.set(piece.slabId, shapeBounds(piece.shape));
@@ -728,12 +762,13 @@ export class GameController {
   private lastActiveSlab: string | null = null;
 
   private arrangeBench(duration: number, skip: ReadonlySet<string> = new Set()): Promise<void> {
+    this.hoverId = null;
     this.activeId = this.chooseActive(this.activeId);
     const active = this.activeId ? this.session.piece(this.activeId) : undefined;
     if (active) this.lastActiveSlab = active.slabId;
     const list = this.session.bench.flatMap((p) => {
       const mesh = this.meshes.get(p.id) ?? this.createMesh(p);
-      return [{ id: p.id, mesh, frameBounds: this.frameBoundsOf(p) }];
+      return [{ id: p.id, mesh, ...this.activeFrameOf(p) }];
     });
     this.bench.setQueue(this.session.queueCount);
     return this.bench.arrange(list, this.activeId, this.ctx.view.animator, duration, skip);
