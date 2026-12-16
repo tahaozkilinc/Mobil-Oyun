@@ -4,7 +4,7 @@ import type { Archetype, Mechanic, RoomKind, ToolId } from './types';
 import { TOOL_ORDER } from './types';
 
 export const LEVELS_PER_HOUSE = 6;
-export const HOUSE_COUNT = 20;
+export const HOUSE_COUNT = 25;
 export const CAMPAIGN_LENGTH = LEVELS_PER_HOUSE * HOUSE_COUNT;
 /** Every fifth level is a short, easy breather after a run of harder ones. */
 const BREATHER_PERIOD = 5;
@@ -135,6 +135,27 @@ export const HOUSES: readonly HousePlan[] = [
   {
     rooms: ['courtyard', 'hamam', 'poolside', 'cafe', 'courtyard', 'courtyard'],
     archetypes: ['courtyard', 'hamam', 'pool', 'pipes', 'columns'],
+  },
+  // Guests from abroad: five more houses after the grand opening.
+  {
+    rooms: ['poolside', 'terrace', 'garden', 'poolside', 'bathroom', 'poolside'],
+    archetypes: ['pool', 'slanted', 'columns', 'pipes'],
+  },
+  {
+    rooms: ['shop', 'courtyard', 'kitchen', 'shop', 'hamam', 'courtyard'],
+    archetypes: ['courtyard', 'columns', 'pipes', 'lshape'],
+  },
+  {
+    rooms: ['shop', 'bathroom', 'shop', 'hallway', 'cafe', 'shop'],
+    archetypes: ['columns', 'pipes', 'slanted', 'lshape', 'rect'],
+  },
+  {
+    rooms: ['terrace', 'kitchen', 'garden', 'poolside', 'bathroom', 'terrace'],
+    archetypes: ['slanted', 'pool', 'courtyard', 'pipes'],
+  },
+  {
+    rooms: ['livingRoom', 'bathroom', 'kitchen', 'balcony', 'courtyard', 'garden'],
+    archetypes: ['columns', 'pipes', 'pool', 'hamam', 'courtyard', 'lshape', 'slanted'],
   },
 ];
 

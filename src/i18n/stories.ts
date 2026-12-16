@@ -183,6 +183,61 @@ const tr: StoryCopy = {
       ],
       thanks: 'Tarih seni yazacak usta!',
     },
+    {
+      title: "Alanya'da emekli villası",
+      customer: 'Greta Hanım',
+      story:
+        "Hamburg'da otuz yıl matematik öğrettim, şimdi Alanya'da güneşi seçtim. Havuz kenarındaki çatlakları saydım: tam on yedi!",
+      lines: [
+        "Almancada 'Feierabend' diye bir kelime var: iş bitince gelen keyif. Sabırsızlıkla bekliyorum!",
+        'Şu açıyı ölçtüm, kırk beş derece. Öğretmenlik bitmez usta.',
+      ],
+      thanks: 'Notum: yüz üzerinden yüz! Bir de elmalı kek, eli boş gitme.',
+    },
+    {
+      title: "İznik'te çini atölyesi",
+      customer: 'Kenji Bey',
+      story:
+        "Kyoto'dan İznik çinisini öğrenmeye geldim. Atölyemin zemini de hocamın çinileri kadar düzgün olmalı.",
+      lines: [
+        "Kyoto'da 'iki kez ölç' deriz. Buradaki hocam 'üç kez' diyor.",
+        'Çay mı, matcha mı? İkisini de demledim, sen seç.',
+      ],
+      thanks: "Hocam bile 'usta işi' dedi. Teşekkürler, arigato!",
+    },
+    {
+      title: "Nişantaşı'nda butik",
+      customer: 'Amara',
+      story:
+        "Lagos'tan İstanbul'a kumaşlarımla geldim! Butiğim cuma açılıyor, zemin de koleksiyon kadar şık olmalı.",
+      lines: [
+        'Renk uyumu her şeydir. Bu fayansla bu kumaş harika bir ikili!',
+        'Defile gibi: her parça yerine tam oturmalı.',
+      ],
+      thanks: 'Açılışta herkes önce zemini sordu. Yeni koleksiyonun adı: Usta!',
+    },
+    {
+      title: "Kaş'ta ressam evi",
+      customer: 'Lucia',
+      story:
+        "Meksika'da, Puebla'da büyüdüm; orada evler rengarenk çinilerle süslüdür. Kaş'taki evim de öyle olsun istiyorum!",
+      lines: [
+        'Mavi, sarı, biraz da turuncu... palet benden, kesim senden.',
+        'Bu manzarayı resmettim, şimdi sıra zeminde.',
+      ],
+      thanks: 'Bu zemini tabloya çevireceğim, köşesine de senin adını yazacağım!',
+    },
+    {
+      title: "Bozcaada'da uzaktan çalışma evi",
+      customer: 'Arjun',
+      story:
+        "Bengaluru'dan geldim. Şirketim çok uzakta ama internet burada. Ev ofisimin ve banyomun biraz hata ayıklamaya ihtiyacı var.",
+      lines: [
+        'Benim ekranımda on dört sekme açık, senin tezgahında üç plaka. İkimiz de çok işliyiz!',
+        'Toplantıdayım ama kamerayı zemine çevirdim, herkes seni izliyor.',
+      ],
+      thanks: 'Bütün ekip zemine bayıldı. Keşke kodum da senin kesimlerin kadar temiz olsa!',
+    },
   ],
   reactions: {
     3: [
@@ -378,6 +433,60 @@ const en: StoryCopy = {
         'Even the governor is coming. I could not sleep!',
       ],
       thanks: 'History will remember you, master!',
+    },
+    {
+      title: 'Retirement villa in Alanya',
+      customer: 'Greta',
+      story:
+        'I taught maths in Hamburg for thirty years; now I have chosen the sun. I counted the cracks by the pool: exactly seventeen!',
+      lines: [
+        "We have a German word, 'Feierabend': the joy after work is done. I can hardly wait!",
+        'I measured that angle: forty-five degrees. Once a teacher, always a teacher.',
+      ],
+      thanks: 'My grade: one hundred out of one hundred! And apple cake for the road.',
+    },
+    {
+      title: 'Tile studio in Iznik',
+      customer: 'Kenji',
+      story: "I came from Kyoto to learn Iznik tiles. My studio floor must be as neat as my teacher's tiles.",
+      lines: [
+        'In Kyoto we say measure twice. My teacher here says three times.',
+        'Turkish tea or matcha? I brewed both, you choose.',
+      ],
+      thanks: "Even my teacher called it master's work. Thank you, arigato!",
+    },
+    {
+      title: 'Boutique in Nişantaşı',
+      customer: 'Amara',
+      story:
+        'I came from Lagos to Istanbul with my fabrics! The boutique opens on Friday, and the floor must be as stylish as the collection.',
+      lines: [
+        'Colour matching is everything. This tile and this fabric are a perfect pair!',
+        'Like a runway show: every piece has to land exactly in place.',
+      ],
+      thanks: "At the opening everyone asked about the floor first. My next collection is called 'Master'!",
+    },
+    {
+      title: 'Painter house in Kaş',
+      customer: 'Lucia',
+      story:
+        'I grew up in Puebla, Mexico, where houses are dressed in colourful tiles. I want my house in Kaş to feel the same!',
+      lines: [
+        'Blue, yellow, a little orange... I bring the palette, you bring the cuts.',
+        "I painted this view already. Now it is the floor's turn.",
+      ],
+      thanks: 'I will turn this floor into a painting and sign your name in the corner!',
+    },
+    {
+      title: 'Remote-work house on Bozcaada',
+      customer: 'Arjun',
+      story:
+        'I came from Bengaluru. My office is far away, but the internet is right here. My home office and bathroom need some debugging.',
+      lines: [
+        'I have fourteen tabs open, you have three slabs on the bench. We are both multitasking!',
+        'I am in a meeting, but I pointed the camera at the floor. Everyone is watching you.',
+      ],
+      thanks: 'The whole team loves the floor. If only my code were as clean as your cuts!',
     },
   ],
   reactions: {

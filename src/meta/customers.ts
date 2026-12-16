@@ -3,8 +3,22 @@
  * ui/portraits.ts); names and stories live in i18n/stories.ts.
  */
 
-export type HairStyle = 'short' | 'bun' | 'long' | 'ponytail' | 'curly' | 'scarf' | 'bald' | 'cap';
-export type FacialHair = 'none' | 'mustache' | 'beard';
+export type HairStyle =
+  | 'short'
+  | 'bun'
+  | 'long'
+  | 'ponytail'
+  | 'curly'
+  | 'scarf'
+  | 'bald'
+  | 'cap'
+  | 'braids'
+  | 'topknot'
+  | 'sunhat'
+  | 'wavy';
+export type FacialHair = 'none' | 'mustache' | 'beard' | 'stubble';
+/** A small extra that makes a face recognisable at a glance. */
+export type Accessory = 'none' | 'hoops' | 'flower' | 'headphones' | 'freckles';
 
 export type Expression =
   'neutral' | 'happy' | 'delighted' | 'laugh' | 'surprised' | 'thinking' | 'worried' | 'wink';
@@ -30,9 +44,17 @@ export interface CustomerLook {
   /** Background disc colour. */
   readonly backdrop: string;
   readonly elder: boolean;
+  readonly accessory: Accessory;
 }
 
-const SKIN = { light: '#f6d2b4', warm: '#eab58f', tan: '#d39a6e', deep: '#a86f4a' } as const;
+const SKIN = {
+  fair: '#fbe0cc',
+  light: '#f6d2b4',
+  warm: '#eab58f',
+  tan: '#d39a6e',
+  deep: '#a86f4a',
+  rich: '#7d4c2f',
+} as const;
 const HAIR = {
   black: '#2b2124',
   brown: '#6b4026',
@@ -50,6 +72,7 @@ const look = (l: Partial<CustomerLook> & Pick<CustomerLook, 'style' | 'shirt'>):
   glasses: false,
   backdrop: '#6b98f2',
   elder: false,
+  accessory: 'none',
   ...l,
 });
 
@@ -119,6 +142,43 @@ export const CUSTOMERS: readonly CustomerLook[] = [
     skin: SKIN.tan,
   }),
   look({ style: 'curly', hair: HAIR.black, shirt: '#f5b82e', backdrop: '#6b98f2', skin: SKIN.deep }),
+  // Guests from abroad (houses 21-25).
+  look({
+    style: 'sunhat',
+    hair: HAIR.blond,
+    glasses: true,
+    shirt: '#8be8df',
+    backdrop: '#ffad6b',
+    elder: true,
+    skin: SKIN.fair,
+    accessory: 'freckles',
+  }),
+  look({ style: 'topknot', hair: HAIR.black, facial: 'stubble', shirt: '#20263a', backdrop: '#8be8df' }),
+  look({
+    style: 'braids',
+    hair: HAIR.black,
+    shirt: '#d9601a',
+    backdrop: '#ffe38f',
+    skin: SKIN.rich,
+    accessory: 'hoops',
+  }),
+  look({
+    style: 'wavy',
+    hair: HAIR.black,
+    shirt: '#1fb5b0',
+    backdrop: '#f2777b',
+    skin: SKIN.tan,
+    accessory: 'flower',
+  }),
+  look({
+    style: 'short',
+    hair: HAIR.black,
+    facial: 'beard',
+    shirt: '#f5b82e',
+    backdrop: '#6b98f2',
+    skin: SKIN.deep,
+    accessory: 'headphones',
+  }),
 ];
 
 export const customerOf = (house: number): CustomerLook =>

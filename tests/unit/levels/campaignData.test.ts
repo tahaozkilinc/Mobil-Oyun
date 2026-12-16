@@ -6,8 +6,8 @@ import { solveLevel } from '../../../src/levels/solver';
 const levels = (data as { levels: unknown[] }).levels.map(deserializeLevel);
 
 describe('shipped campaign', () => {
-  it('contains 120 ordered levels', () => {
-    expect(levels).toHaveLength(120);
+  it('contains 150 ordered levels', () => {
+    expect(levels).toHaveLength(150);
     levels.forEach((l, i) => expect(l.index).toBe(i));
   });
 

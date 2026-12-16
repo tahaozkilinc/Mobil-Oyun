@@ -29,6 +29,18 @@ function hairBack(l: CustomerLook): string {
       return `<circle cx="60" cy="18" r="12" fill="${c}" ${STROKE}/>`;
     case 'scarf':
       return `<path d="M22 60 Q20 18 60 16 Q100 18 98 60 L100 92 Q60 102 20 92 Z" fill="${c}" ${STROKE}/>`;
+    case 'braids': {
+      const braid = (x: number): string =>
+        `<rect x="${x - 4.5}" y="44" width="9" height="62" rx="4.5" fill="${c}" ${STROKE} stroke-width="2.5"/>
+         <path d="M${x - 4} 92 L${x + 4} 92" stroke="${shade(l.shirt, 0.15)}" stroke-width="3"/>`;
+      return `<path d="M26 58 Q24 20 60 18 Q96 20 94 58 Z" fill="${c}" ${STROKE}/>${[20, 29, 91, 100].map(braid).join('')}`;
+    }
+    case 'wavy':
+      return `<path d="M24 58 Q22 20 60 18 Q98 20 96 58 Q102 70 96 82 Q102 94 94 104 L26 104 Q18 94 24 82 Q18 70 24 58 Z" fill="${c}" ${STROKE}/>`;
+    case 'topknot':
+      return `<ellipse cx="60" cy="16" rx="10" ry="8.5" fill="${c}" ${STROKE}/>`;
+    case 'sunhat':
+      return `<path d="M26 58 Q24 24 60 22 Q96 24 94 58 L96 82 Q60 90 24 82 Z" fill="${c}" ${STROKE}/>`;
     default:
       return '';
   }
@@ -42,6 +54,8 @@ function hairFront(l: CustomerLook): string {
     case 'ponytail':
     case 'long':
     case 'bun':
+    case 'braids':
+    case 'topknot':
       return `<path d="M28 52 Q28 22 60 22 Q92 22 92 52 Q84 38 70 36 Q58 44 40 40 Q32 44 28 52 Z" fill="${c}" ${STROKE}/>
         <path d="M44 30 Q56 26 68 29" stroke="${hi}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
     case 'curly': {
@@ -63,6 +77,14 @@ function hairFront(l: CustomerLook): string {
       return `<path d="M28 44 Q30 18 60 18 Q90 18 92 44 Z" fill="${shade(l.shirt, -0.08)}" ${STROKE}/>
         <path d="M58 38 Q86 32 106 38 Q94 46 58 44 Z" fill="${shade(l.shirt, -0.2)}" ${STROKE}/>
         <circle cx="60" cy="20" r="4" fill="${shade(l.shirt, 0.2)}" ${STROKE}/>`;
+    case 'wavy':
+      return `<path d="M28 56 Q26 22 60 22 Q94 22 92 54 Q86 36 68 34 Q52 46 28 56 Z" fill="${c}" ${STROKE}/>
+        <path d="M66 28 Q78 28 86 36" stroke="${hi}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+    case 'sunhat':
+      return `<path d="M36 30 Q36 6 60 6 Q84 6 84 30 Z" fill="#f3d27a" ${STROKE}/>
+        <ellipse cx="60" cy="30" rx="46" ry="9" fill="#f3d27a" ${STROKE}/>
+        <path d="M37 24 Q60 29 83 24 L84 30 Q60 34 36 30 Z" fill="${shade(l.shirt, -0.25)}"/>
+        <ellipse cx="50" cy="14" rx="8" ry="3.5" fill="#ffffff" opacity="0.4"/>`;
     case 'bald':
       return `<path d="M28 58 Q26 48 32 44" stroke="${c}" stroke-width="7" fill="none" stroke-linecap="round"/>
         <path d="M92 58 Q94 48 88 44" stroke="${c}" stroke-width="7" fill="none" stroke-linecap="round"/>
@@ -154,7 +176,56 @@ function facialHair(l: CustomerLook): string {
     return `<path d="M30 64 Q32 98 60 100 Q88 98 90 64 Q84 84 72 86 Q60 90 48 86 Q36 84 30 64 Z" fill="${c}" ${STROKE}/>
       <path d="M46 72 Q53 67 60 71 Q67 67 74 72 Q60 76 46 72 Z" fill="${c}" ${STROKE} stroke-width="2.5"/>`;
   }
+  if (l.facial === 'stubble') {
+    return `<path d="M33 68 Q36 92 60 94 Q84 92 87 68 Q80 86 60 88 Q40 86 33 68 Z" fill="${c}" opacity="0.45"/>`;
+  }
   return '';
+}
+
+/** Ear-level extras drawn over the ears (earrings). */
+function earAccessory(l: CustomerLook): string {
+  if (l.accessory !== 'hoops') return '';
+  const hoop = (x: number): string =>
+    `<circle cx="${x}" cy="73" r="6" fill="none" stroke="${INK}" stroke-width="5"/>
+     <circle cx="${x}" cy="73" r="6" fill="none" stroke="#f5b82e" stroke-width="2.5"/>`;
+  return hoop(27) + hoop(93);
+}
+
+/** Extras drawn over the hair (flower clip, headphones) or the skin (freckles). */
+function headAccessory(l: CustomerLook): string {
+  switch (l.accessory) {
+    case 'flower': {
+      const petals = [0, 72, 144, 216, 288]
+        .map((a) => {
+          const r = (a * Math.PI) / 180;
+          const x = 88 + Math.cos(r) * 6;
+          const y = 34 + Math.sin(r) * 6;
+          return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="#f2777b" ${STROKE} stroke-width="2"/>`;
+        })
+        .join('');
+      return `${petals}<circle cx="88" cy="34" r="3.5" fill="#f5b82e" ${STROKE} stroke-width="2"/>`;
+    }
+    case 'headphones':
+      return `<path d="M24 58 Q22 14 60 14 Q98 14 96 58" fill="none" stroke="${INK}" stroke-width="9" stroke-linecap="round"/>
+        <path d="M24 58 Q22 14 60 14 Q98 14 96 58" fill="none" stroke="#2457c5" stroke-width="4.5" stroke-linecap="round"/>
+        <rect x="16" y="50" width="15" height="22" rx="7" fill="#2457c5" ${STROKE}/>
+        <rect x="89" y="50" width="15" height="22" rx="7" fill="#2457c5" ${STROKE}/>`;
+    default:
+      return '';
+  }
+}
+
+function freckles(l: CustomerLook): string {
+  if (l.accessory !== 'freckles') return '';
+  const dots: [number, number][] = [
+    [34, 63],
+    [39, 66],
+    [35, 69],
+    [86, 63],
+    [81, 66],
+    [85, 69],
+  ];
+  return dots.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.5" fill="#b8693f" opacity="0.75"/>`).join('');
 }
 
 let clipSerial = 0;
@@ -194,11 +265,14 @@ export function portraitMarkup(l: CustomerLook, expr: Expression, size = 72, lab
   </g>
   <circle cx="27" cy="60" r="7" fill="${l.skin}" ${STROKE}/>
   <circle cx="93" cy="60" r="7" fill="${l.skin}" ${STROKE}/>
+  ${earAccessory(l)}
   <ellipse cx="60" cy="58" rx="33" ry="34" fill="${l.skin}" ${STROKE}/>
   <ellipse cx="50" cy="40" rx="14" ry="7" fill="#ffffff" opacity="0.22"/>
   ${elderLines}
   ${cheeks}
+  ${freckles(l)}
   ${hairFront(l)}
+  ${headAccessory(l)}
   ${brows(expr)}
   ${eyes(expr)}
   <path d="M58 60 Q55 68 60 69" fill="none" stroke="${skinShade}" stroke-width="3" stroke-linecap="round"/>
