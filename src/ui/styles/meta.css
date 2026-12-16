@@ -349,7 +349,24 @@
   flex: 1;
   min-width: 0;
   max-width: 220px;
+  padding-inline: 14px;
   font-size: var(--fs-lg);
+  white-space: nowrap;
+}
+
+/* Narrow phones (360 dp): slimmer side buttons so "Level 150" stays on one line. */
+@media (max-width: 380px) {
+  .home__bar {
+    gap: 6px;
+    padding-inline: 8px;
+  }
+  .home__side.btn {
+    min-width: 74px;
+    padding-inline: 6px;
+  }
+  .home__playbtn.btn {
+    font-size: 19px;
+  }
 }
 
 /* ---- Daily gift -------------------------------------------------------------------------------- */
