@@ -11,7 +11,9 @@ export interface ResultsOptions {
   readonly slotCount: number;
   readonly newBest: boolean;
   readonly roomName: string;
-  readonly reaction?: { readonly portrait: HTMLElement; readonly line: string };
+  readonly reaction?: { readonly portrait: Element; readonly line: string };
+  /** Extra celebration line, e.g. a finished house and its bonus. */
+  readonly banner?: string;
   readonly onNext?: () => void;
   readonly onReplay: () => void;
   readonly onHome: () => void;
@@ -48,6 +50,7 @@ export function openResults(app: AppServices, o: ResultsOptions): PanelHandle {
       )
     : null;
   const best = o.newBest ? h('div', { class: 'result-best', text: t('results.newBest') }) : null;
+  const banner = o.banner ? h('div', { class: 'result-banner', text: o.banner }) : null;
 
   const actions: HTMLButtonElement[] = [];
   let doubleBtn: HTMLButtonElement | null = null;
@@ -110,6 +113,7 @@ export function openResults(app: AppServices, o: ResultsOptions): PanelHandle {
     body: [
       stars,
       best,
+      banner,
       reaction,
       stats,
       h('div', { class: 'result-coinline' }, coinRow, doubleBtn),

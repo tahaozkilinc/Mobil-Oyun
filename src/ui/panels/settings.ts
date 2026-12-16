@@ -1,6 +1,7 @@
 import type { AppServices } from '../../app/types';
 import type { LocalePreference } from '../../i18n';
 import { setLocale, t } from '../../i18n';
+import { grantProduct } from '../../meta/collection';
 import type { AssistLevel } from '../../meta/save';
 import { productName } from '../presenters';
 import { button, openPanel, segmented, toast, toggleRow } from '../components';
@@ -25,7 +26,7 @@ export function openSettings(app: AppServices, onChanged?: () => void): void {
     onClick: () => {
       void app.purchases.purchase('removeAds').then((r) => {
         if (!r.ok) return;
-        app.save.update((d) => (d.purchases.removeAds = true));
+        app.save.update((d) => grantProduct(d, 'removeAds'));
         app.ads.setAdsRemoved(true);
         removeAds.disabled = true;
         toast(`${productName('removeAds')}: ${t('shop.thanks')}`, 'good');
@@ -39,8 +40,7 @@ export function openSettings(app: AppServices, onChanged?: () => void): void {
     onClick: () => {
       void app.purchases.restore().then((ids) => {
         app.save.update((d) => {
-          if (ids.includes('removeAds')) d.purchases.removeAds = true;
-          for (const id of ids) if (!d.purchases.packs.includes(id)) d.purchases.packs.push(id);
+          for (const id of ids) grantProduct(d, id);
         });
         app.ads.setAdsRemoved(app.save.data.purchases.removeAds);
         toast(t('shop.restored', { n: ids.length }), 'good');

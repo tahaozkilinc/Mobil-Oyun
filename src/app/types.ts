@@ -1,4 +1,5 @@
 import type { AudioEngine } from '../audio/AudioEngine';
+import type { RoomKind } from '../levels/types';
 import type { SaveManager } from '../meta/save';
 import type { SceneView } from '../render/SceneView';
 import type { AdService } from '../services/ads';
@@ -18,13 +19,20 @@ export interface AppServices {
   /** Layer for screen DOM (HUD, menus). */
   readonly ui: HTMLElement;
   readonly nav: Navigator;
+  readonly campaign: CampaignInfo;
   applySettings(): void;
+}
+
+export interface CampaignInfo {
+  readonly length: number;
+  roomKind(index: number): RoomKind;
 }
 
 export interface Navigator {
   home(): void;
   campaign(index: number): void;
   workshop(): void;
+  myHome(): void;
 }
 
 export interface Screen {

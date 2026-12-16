@@ -48,6 +48,7 @@ export function installTestHook(app: App): void {
     analytics: () => app.analytics.events.map((e) => e.event.name),
     save: () => app.save.data,
     play: (index: number): void => app.nav.campaign(index),
+    workshop: (): void => app.nav.workshop(),
   };
   (window as unknown as { __fayans: typeof hook }).__fayans = hook;
 }

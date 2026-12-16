@@ -62,6 +62,8 @@ export interface LevelOutcome {
   readonly before: string | null;
   readonly after: string | null;
   readonly seconds: number;
+  /** Highest placement streak reached in the level. */
+  readonly maxCombo: number;
 }
 
 export interface GameContext {
@@ -120,6 +122,7 @@ export class GameController {
   private finished = false;
   private disposed = false;
   private before: string | null = null;
+  private maxCombo = 0;
   private readonly startedAt = performance.now();
   private hintTimer: ReturnType<typeof setTimeout> | null = null;
   private catTimer: ReturnType<typeof setTimeout> | null = null;
@@ -545,6 +548,7 @@ export class GameController {
     await Promise.all([arranged, ...flights]);
     if (this.disposed) return;
     this.locked = false;
+    this.maxCombo = Math.max(this.maxCombo, this.session.combo);
     this.emitHud();
     if (completed) await this.finale();
     else if (outOfMaterial) this.ctx.onOutOfMaterial();
@@ -942,6 +946,7 @@ export class GameController {
       before: this.before,
       after,
       seconds: (performance.now() - this.startedAt) / 1000,
+      maxCombo: this.maxCombo,
     });
   }
 

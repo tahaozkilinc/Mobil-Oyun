@@ -33,3 +33,31 @@ describe('i18n', () => {
     for (const text of [...Object.values(tr), ...Object.values(en)]) expect(bad.test(text), text).toBe(false);
   });
 });
+
+describe('customer stories', () => {
+  it('has a story, customer and lines for every house in both languages', async () => {
+    const { storyCopy } = await import('../../../src/i18n/stories');
+    const { HOUSE_COUNT } = await import('../../../src/levels/campaign');
+    const { CUSTOMERS } = await import('../../../src/meta/customers');
+    expect(CUSTOMERS).toHaveLength(HOUSE_COUNT);
+    for (const locale of ['tr', 'en'] as const) {
+      const copy = storyCopy(locale);
+      expect(copy.houses).toHaveLength(HOUSE_COUNT);
+      for (const house of copy.houses) {
+        expect(house.title.length).toBeGreaterThan(2);
+        expect(house.story.length).toBeGreaterThan(20);
+        expect(house.lines.length).toBeGreaterThan(0);
+        expect(house.thanks.length).toBeGreaterThan(5);
+      }
+      for (const stars of [1, 2, 3] as const) expect(copy.reactions[stars].length).toBeGreaterThan(1);
+    }
+  });
+
+  it('keeps copy free of emoji and non-Latin scripts', async () => {
+    const { storyCopy } = await import('../../../src/i18n/stories');
+    const { tr } = await import('../../../src/i18n/tr');
+    const { en } = await import('../../../src/i18n/en');
+    const text = JSON.stringify([storyCopy('tr'), storyCopy('en'), tr, en]);
+    expect(text).not.toMatch(/[\u{1F000}-\u{1FFFF}\u{2500}-\u{27BF}Ѐ-ӿ]/u);
+  });
+});

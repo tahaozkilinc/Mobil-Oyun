@@ -123,7 +123,10 @@
   color: var(--s-textOnLight);
   font-size: var(--fs-sm);
   line-height: 1.25;
-  text-align: center;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   box-shadow: var(--shadow-card);
   animation: bubble-in var(--t-slow) var(--ease-spring) both;
   transition:
@@ -330,54 +333,6 @@
 
 .cut-label.is-on {
   opacity: 1;
-}
-
-/* ---- Home ------------------------------------------------------------------------------------------ */
-
-.screen--home {
-  align-items: center;
-}
-
-.home__top {
-  align-self: stretch;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px 14px;
-}
-
-.logo {
-  margin: 12vh 0 0;
-  padding: 0 20px;
-  color: var(--c-goldLight);
-  font-size: var(--fs-display);
-  font-weight: var(--w-heavy);
-  line-height: 1;
-  text-align: center;
-  text-shadow:
-    0 4px 0 var(--c-goldDeep),
-    0 8px 0 rgba(20, 24, 40, 0.45),
-    0 0 3px rgba(20, 24, 40, 0.6);
-  animation: logo-bob 3.4s ease-in-out infinite;
-}
-
-@keyframes logo-bob {
-  0%,
-  100% {
-    transform: translateY(0) rotate(-1.5deg);
-  }
-  50% {
-    transform: translateY(-6px) rotate(1.5deg);
-  }
-}
-
-.home__play {
-  margin-top: auto;
-  padding-bottom: 12vh;
-}
-
-.home__playbtn {
-  min-width: 240px;
 }
 
 /* ---- Intro cards ----------------------------------------------------------------------------------- */

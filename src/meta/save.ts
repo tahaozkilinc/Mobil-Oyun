@@ -308,10 +308,12 @@ export class SaveManager {
     return () => this.listeners.delete(fn);
   }
 
-  update(mutate: (data: SaveData) => void): void {
-    mutate(this.current);
+  /** Applies a change, notifies listeners, schedules a write and returns what `mutate` returned. */
+  update<T>(mutate: (data: SaveData) => T): T {
+    const result = mutate(this.current);
     for (const fn of this.listeners) fn(this.current);
     this.schedule();
+    return result;
   }
 
   async flush(): Promise<boolean> {

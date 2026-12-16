@@ -5,11 +5,14 @@ import { ASSIST_PRESETS } from '../../geometry/snap';
 import type { MessageKey } from '../../i18n';
 import { t } from '../../i18n';
 import type { LevelDef, Mechanic, ToolId } from '../../levels/types';
+import { TOOL_ORDER } from '../../levels/types';
+import type { CustomerLook } from '../../meta/customers';
 import type { AssistLevel } from '../../meta/save';
 import { floorPatternFor } from '../../render/roomStyle';
 import type { IconName } from '../icons';
 import { announce, button, floatText, icon, openPanel, setBadge, toast } from '../components';
 import { clear, h } from '../dom';
+import { portrait } from '../portraits';
 import { layout } from '../tokens';
 
 export interface LevelScreenOptions {
@@ -17,8 +20,16 @@ export interface LevelScreenOptions {
   readonly mode: 'campaign' | 'workshop';
   readonly title: string;
   readonly subtitle?: string;
-  /** Speech line of the customer shown when the level opens. */
-  readonly customerLine?: string;
+  /** The customer and what they say when the level opens. */
+  readonly customer?: { readonly look: CustomerLook; readonly name: string; readonly line: string };
+  /** Story card shown once per save before the level (the first room of a house). */
+  readonly story?: {
+    readonly id: string;
+    readonly title: string;
+    readonly text: string;
+    readonly look: CustomerLook;
+    readonly name: string;
+  };
   /** Pattern override (workshop uses the player's patterns). */
   readonly pattern?: ReturnType<typeof floorPatternFor>;
   /** Called once the finale has played; the caller shows the results panel. */
@@ -34,6 +45,8 @@ const TOOL_ICON: Readonly<Record<ToolId, IconName>> = {
   grinder: 'grinder',
   laser: 'laser',
 };
+
+const isToolId = (id: string): id is ToolId => (TOOL_ORDER as readonly string[]).includes(id);
 
 const ASSIST_ORDER: readonly AssistLevel[] = ['normal', 'strong', 'off'];
 const ASSIST_LABEL: Readonly<Record<AssistLevel, MessageKey>> = {
@@ -163,7 +176,15 @@ export class LevelScreen implements Screen {
       ),
     );
 
-    const bubble = options.customerLine ? h('div', { class: 'bubble', text: options.customerLine }) : null;
+    const customer = options.customer;
+    const bubble = customer
+      ? h(
+          'div',
+          { class: 'bubble' },
+          portrait(customer.look, 'happy', 44),
+          h('p', { class: 'bubble__text' }, h('strong', { text: customer.name }), ' ', customer.line),
+        )
+      : null;
     this.root = h('div', { class: 'screen screen--level' }, hud, bubble, toolbar, this.cutLabel);
     app.ui.appendChild(this.root);
     if (bubble) setTimeout(() => bubble.classList.add('is-gone'), 5200);
@@ -201,6 +222,8 @@ export class LevelScreen implements Screen {
   }
 
   private async begin(): Promise<void> {
+    await this.showStory();
+    if (this.disposed) return;
     await this.showIntro();
     if (this.disposed) return;
     await this.game.start();
@@ -328,30 +351,83 @@ export class LevelScreen implements Screen {
     this.cutLabel.classList.add('is-on');
   }
 
+  /** The customer's story card, once per house. */
+  private showStory(): Promise<void> {
+    const story = this.options.story;
+    if (!story || this.app.save.data.seenIntros.includes(story.id)) return Promise.resolve();
+    return new Promise((resolve) => {
+      const panel = openPanel({
+        title: story.title,
+        body: [
+          h(
+            'div',
+            { class: 'story' },
+            portrait(story.look, 'happy', 104, story.name),
+            h('p', { class: 'story__name', text: story.name }),
+          ),
+          h('p', { class: 'story__text', text: story.text }),
+        ],
+        actions: [
+          button({
+            label: t('story.start'),
+            icon: 'play',
+            tone: 'primary',
+            size: 'lg',
+            onClick: () => void panel.close(),
+          }),
+        ],
+        dismissible: false,
+        className: 'panel--story',
+        onClose: () => {
+          this.app.save.update((d) => d.seenIntros.push(story.id));
+          resolve();
+        },
+      });
+    });
+  }
+
   /** Tutorial card for a level that introduces a mechanic or tool (once per save). */
   private showIntro(): Promise<void> {
     const level = this.options.level;
     const id = level.index === 0 && this.options.mode === 'campaign' ? 'firstCut' : level.introduces;
     if (!id || this.app.save.data.seenIntros.includes(id)) return Promise.resolve();
+    const ceremony = isToolId(id) && !this.app.save.data.toolsCelebrated.includes(id);
     return new Promise((resolve) => {
       const iconName = id === 'firstCut' ? 'glassCutter' : INTRO_ICON[id];
       const panel = openPanel({
-        title: t(`intro.${id}.title` as MessageKey),
+        title: ceremony ? t('ceremony.title') : t(`intro.${id}.title` as MessageKey),
         body: [
-          h('div', { class: 'intro-art' }, icon(iconName, 'intro-art__icon')),
+          h(
+            'div',
+            { class: `intro-art${ceremony ? ' intro-art--ceremony' : ''}` },
+            icon(iconName, 'intro-art__icon'),
+          ),
+          ceremony ? h('p', { class: 'ceremony__tool', text: t(`intro.${id}.title` as MessageKey) }) : null,
           h('p', { text: t(`intro.${id}.body` as MessageKey) }),
         ],
         actions: [
-          button({ label: t('intro.gotIt'), tone: 'primary', size: 'lg', onClick: () => void panel.close() }),
+          button({
+            label: ceremony ? t('ceremony.got') : t('intro.gotIt'),
+            tone: 'primary',
+            size: 'lg',
+            onClick: () => void panel.close(),
+          }),
         ],
         dismissible: false,
-        className: 'panel--intro',
+        className: ceremony ? 'panel--intro panel--ceremony' : 'panel--intro',
         onClose: () => {
-          this.app.save.update((d) => d.seenIntros.push(id));
+          this.app.save.update((d) => {
+            d.seenIntros.push(id);
+            if (isToolId(id) && !d.toolsCelebrated.includes(id)) d.toolsCelebrated.push(id);
+          });
           this.app.analytics.track({ name: 'tutorial_seen', id });
           resolve();
         },
       });
+      if (ceremony) {
+        this.app.audio.star(2);
+        this.app.haptics.play('success');
+      }
     });
   }
 
