@@ -5,6 +5,7 @@ import type { SceneView } from '../render/SceneView';
 import type { AdService } from '../services/ads';
 import type { MockAnalytics } from '../services/analytics';
 import type { HapticsService } from '../services/haptics';
+import type { LeaderboardService } from '../services/leaderboard';
 import type { PurchaseService } from '../services/purchases';
 
 /** Everything a screen may use; the App owns these and passes them down. */
@@ -15,6 +16,9 @@ export interface AppServices {
   readonly analytics: MockAnalytics;
   readonly ads: AdService;
   readonly purchases: PurchaseService;
+  readonly leaderboard: LeaderboardService;
+  /** Sends the player's latest totals to the leaderboard (no-op offline or without a name). */
+  syncLeaderboard(): void;
   readonly save: SaveManager;
   /** Layer for screen DOM (HUD, menus). */
   readonly ui: HTMLElement;

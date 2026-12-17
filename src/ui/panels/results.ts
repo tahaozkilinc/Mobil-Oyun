@@ -75,13 +75,6 @@ export function openResults(app: AppServices, o: ResultsOptions): PanelHandle {
       },
     });
   }
-  const compare = button({
-    label: t('results.compare'),
-    icon: 'eye',
-    tone: 'secondary',
-    size: 'sm',
-    onClick: () => openBeforeAfter(app, o.outcome, o.roomName, r.stars),
-  });
   const replay = button({
     icon: 'restart',
     tone: 'warm',
@@ -110,15 +103,7 @@ export function openResults(app: AppServices, o: ResultsOptions): PanelHandle {
 
   const panel = openPanel({
     title: t('results.title'),
-    body: [
-      stars,
-      best,
-      banner,
-      reaction,
-      stats,
-      h('div', { class: 'result-coinline' }, coinRow, doubleBtn),
-      h('div', { class: 'result-compare' }, compare),
-    ],
+    body: [stars, best, banner, reaction, stats, h('div', { class: 'result-coinline' }, coinRow, doubleBtn)],
     actions,
     dismissible: false,
     className: 'panel--results',
@@ -148,96 +133,4 @@ async function countUp(el: HTMLElement, from: number, to: number, app: AppServic
     if (i % 3 === 0) app.audio.coin();
     await sleep(40);
   }
-}
-
-/** Side-by-side before/after with a draggable divider, plus sharing. */
-export function openBeforeAfter(
-  app: AppServices,
-  outcome: LevelOutcome,
-  roomName: string,
-  stars: number,
-): void {
-  if (!outcome.before || !outcome.after) return;
-  const before = h('img', {
-    class: 'ba__img ba__img--before',
-    attrs: { src: outcome.before, alt: t('results.before') },
-  });
-  const after = h('img', { class: 'ba__img', attrs: { src: outcome.after, alt: t('results.after') } });
-  const slider = h('input', {
-    class: 'ba__range',
-    attrs: { type: 'range', min: 0, max: 100, value: 50, 'aria-label': t('results.compare') },
-  });
-  const frame = h(
-    'div',
-    { class: 'ba', style: { '--split': '50%' } },
-    after,
-    before,
-    h('div', { class: 'ba__line' }),
-    h('span', { class: 'ba__tag ba__tag--before', text: t('results.before') }),
-    h('span', { class: 'ba__tag ba__tag--after', text: t('results.after') }),
-    slider,
-  );
-  slider.addEventListener('input', () => frame.style.setProperty('--split', `${slider.value}%`));
-  const share = button({
-    label: t('results.share'),
-    icon: 'share',
-    tone: 'primary',
-    onClick: () => void shareComparison(outcome, roomName, stars),
-  });
-  openPanel({ title: t('results.compare'), body: frame, actions: [share], className: 'panel--ba' });
-  void app;
-}
-
-async function shareComparison(outcome: LevelOutcome, roomName: string, stars: number): Promise<void> {
-  const blob = await composeComparison(outcome);
-  if (!blob) return;
-  const text = t('results.shareText', { room: roomName, stars });
-  const file = new File([blob], 'fayans-ustasi.jpg', { type: 'image/jpeg' });
-  try {
-    if (navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file], text });
-      return;
-    }
-  } catch {
-    // The user closed the share sheet or the platform refused; fall back to a download.
-  }
-  const url = URL.createObjectURL(blob);
-  const a = h('a', { attrs: { href: url, download: 'fayans-ustasi.jpg' } });
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
-  toast(t('results.saved'), 'good');
-}
-
-/** One share picture: before and after next to each other with labels. */
-async function composeComparison(outcome: LevelOutcome): Promise<Blob | null> {
-  if (!outcome.before || !outcome.after) return null;
-  const load = (src: string): Promise<HTMLImageElement> =>
-    new Promise((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = reject;
-      img.src = src;
-    });
-  const [a, b] = await Promise.all([load(outcome.before), load(outcome.after)]);
-  const pad = 24;
-  const label = 64;
-  const w = a.width + b.width + pad * 3;
-  const hgt = Math.max(a.height, b.height) + pad * 2 + label;
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = hgt;
-  const g = canvas.getContext('2d');
-  if (!g) return null;
-  g.fillStyle = '#fff6e5';
-  g.fillRect(0, 0, w, hgt);
-  g.drawImage(a, pad, pad + label);
-  g.drawImage(b, a.width + pad * 2, pad + label);
-  g.fillStyle = '#20263a';
-  g.font = "800 40px 'Baloo 2', sans-serif";
-  g.textAlign = 'center';
-  g.fillText(t('results.before'), pad + a.width / 2, pad + 44);
-  g.fillText(t('results.after'), a.width + pad * 2 + b.width / 2, pad + 44);
-  return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), 'image/jpeg', 0.9));
 }

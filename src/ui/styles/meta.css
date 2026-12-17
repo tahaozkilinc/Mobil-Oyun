@@ -978,3 +978,67 @@
   z-index: 0;
   overflow: visible;
 }
+
+/* ---- Profile and leaderboard ------------------------------------------------------------------- */
+
+.profile__head {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.profile__avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 8px;
+  border: 3px solid var(--c-goldDeep);
+  border-radius: 50%;
+  background: var(--c-cobalt);
+  color: #fff;
+  font-size: 32px;
+}
+
+.profile__field {
+  flex: 1;
+  min-width: 0;
+}
+
+.records--profile {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.board-wrap {
+  max-height: min(46vh, 360px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.board--me {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 2px dashed rgba(32, 38, 58, 0.25);
+}
+
+.board__row--top1 .board__rank {
+  color: var(--c-goldDeep);
+}
+
+.board__row--top2 .board__rank,
+.board__row--top3 .board__rank {
+  color: var(--c-tulip);
+}
+
+.board__star {
+  margin-right: 2px;
+  color: var(--c-gold);
+  vertical-align: -2px;
+}
+
+.board__hint {
+  margin: 0 0 8px;
+  font-weight: var(--w-heavy);
+  text-align: center;
+}

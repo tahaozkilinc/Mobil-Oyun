@@ -5,6 +5,9 @@ import { AudioEngine } from '../audio/AudioEngine';
 import type { LevelOutcome } from '../game/GameController';
 import { setLocale, t } from '../i18n';
 import { houseOfLevel, LEVELS_PER_HOUSE } from '../levels/campaign';
+import { cleanName, playerStats } from '../meta/profile';
+import type { LeaderboardService } from '../services/leaderboard';
+import { leaderboardFromEnv } from '../services/leaderboard';
 import { campaignLevel, campaignRoomKinds, campaignSize } from '../levels/catalog';
 import type { LevelDef, RoomKind } from '../levels/types';
 import { houseCopy, reactionLine } from '../i18n/stories';
@@ -57,6 +60,7 @@ export class App implements AppServices {
   readonly analytics = new MockAnalytics(import.meta.env.DEV);
   readonly ads: AdService;
   readonly purchases: PurchaseService;
+  readonly leaderboard: LeaderboardService = leaderboardFromEnv(import.meta.env);
   readonly view: SceneView;
   readonly ui: HTMLElement;
   readonly nav: Navigator;
@@ -190,6 +194,12 @@ export class App implements AppServices {
     this.startLevel(level);
   }
 
+  syncLeaderboard(): void {
+    const name = cleanName(this.save.data.workshop.playerName);
+    if (!this.leaderboard.online || !name) return;
+    void this.leaderboard.submit(name, playerStats(this.save.data));
+  }
+
   private startLevel(level: LevelDef): void {
     const room = t(`room.${level.roomKind}`);
     const house = houseOfLevel(level.index);
@@ -268,6 +278,7 @@ export class App implements AppServices {
     });
     this.recordQuests(outcome, level.slots.length, false);
     void this.save.flush();
+    this.syncLeaderboard();
     const copy = houseCopy(house);
     const line = houseDone ? copy.thanks : reactionLine(r.stars, level.seed);
     const hasNext = level.index + 1 < this.levelCount;

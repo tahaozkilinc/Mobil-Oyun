@@ -10,6 +10,7 @@ import { workshopOpen } from '../../meta/workshop';
 import { button, icon, openPanel, setBadge } from '../components';
 import { h } from '../dom';
 import { openDaily, openQuests, openWorkshopIntro } from '../panels/meta';
+import { openLeaderboard, openProfile } from '../panels/profile';
 import { openSettings } from '../panels/settings';
 import { portrait } from '../portraits';
 
@@ -56,6 +57,20 @@ export class HomeScreen implements Screen {
       size: 'sm',
       ariaLabel: t('quests.title'),
       onClick: () => openQuests(app, () => this.refreshBadges()),
+    });
+    const profile = button({
+      icon: 'profile',
+      tone: 'secondary',
+      size: 'sm',
+      ariaLabel: t('profile.title'),
+      onClick: () => openProfile(app, () => this.refreshBadges()),
+    });
+    const board = button({
+      icon: 'trophy',
+      tone: 'gold',
+      size: 'sm',
+      ariaLabel: t('board.title'),
+      onClick: () => openLeaderboard(app, () => this.refreshBadges()),
     });
     const settings = button({
       icon: 'settings',
@@ -122,13 +137,14 @@ export class HomeScreen implements Screen {
       h(
         'header',
         { class: 'home__top' },
+        profile,
         h(
           'div',
           { class: 'coin-chip', attrs: { 'aria-label': t('common.coins', { n: save.coins }) } },
           icon('coin', 'coin-chip__icon'),
           this.coinText,
         ),
-        h('div', { class: 'home__buttons' }, this.dailyBtn, this.questBtn, settings),
+        h('div', { class: 'home__buttons' }, board, this.dailyBtn, this.questBtn, settings),
       ),
       h('h1', { class: 'logo logo--small', text: t('app.title') }),
       map,

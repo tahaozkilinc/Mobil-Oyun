@@ -7,4 +7,7 @@ interface ImportMetaEnv {
   /** Real AdMob ad unit ids; Google's test ids are used when these are empty. */
   readonly VITE_ADMOB_REWARDED_ID?: string;
   readonly VITE_ADMOB_INTERSTITIAL_ID?: string;
+  /** Supabase project address and public (anon) key for the leaderboard; empty keeps it offline. */
+  readonly VITE_SUPABASE_URL?: string;
+  readonly VITE_SUPABASE_ANON_KEY?: string;
 }

@@ -281,6 +281,7 @@ export class LevelSession {
   previewCut(
     pieceId: string,
     cut: InterpretedCut,
+    quick = false,
   ): { shapes: Shape[]; placements: (Placement | null)[] } | null {
     const piece = this.piece(pieceId);
     if (!piece) return null;
@@ -289,7 +290,7 @@ export class LevelSession {
     const targets = this.targetsFor(piece);
     return {
       shapes: outcome.pieces,
-      placements: outcome.pieces.map((shape) => findBestPlacement(shape, targets)),
+      placements: outcome.pieces.map((shape) => findBestPlacement(shape, targets, quick)),
     };
   }
 

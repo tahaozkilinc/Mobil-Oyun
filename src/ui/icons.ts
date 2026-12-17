@@ -58,6 +58,12 @@ export const ICONS = {
   share: svg(
     '<circle cx="18" cy="5.5" r="3" stroke="none"/><circle cx="6" cy="12" r="3" stroke="none"/><circle cx="18" cy="18.5" r="3" stroke="none"/><path d="M8.6 10.6l6.8-3.6M8.6 13.4l6.8 3.6" fill="none" stroke-width="2.2"/>',
   ),
+  profile: svg(
+    '<circle cx="12" cy="8" r="4.4" stroke="none"/><path d="M3.8 21c.6-4.6 4-7.4 8.2-7.4s7.6 2.8 8.2 7.4z" stroke="none"/>',
+  ),
+  trophy: svg(
+    '<path d="M7 3.5h10v5.2a5 5 0 0 1-10 0z" stroke="none"/><path d="M7 5.5H4.2c0 3.2 1.4 5 3.6 5.4M17 5.5h2.8c0 3.2-1.4 5-3.6 5.4" fill="none" stroke-width="2"/><rect x="10.8" y="13" width="2.4" height="4" stroke="none"/><rect x="7.2" y="17" width="9.6" height="3.6" rx="1.2" stroke="none"/><path d="M12 5.6l.8 1.6 1.7.2-1.2 1.2.3 1.7-1.6-.8-1.6.8.3-1.7-1.2-1.2 1.7-.2z" class="d" fill="#fff" stroke="none"/>',
+  ),
   gift: svg(
     '<rect x="3.5" y="8" width="17" height="4.2" rx="1.2" stroke="none"/><rect x="5" y="12" width="14" height="9" rx="1.2" stroke="none"/><rect x="10.8" y="8" width="2.4" height="13" class="d" fill="#fff" stroke="none"/><path d="M12 8C10 4 6.5 4.5 7.5 6.6 8.2 8 12 8 12 8zm0 0c2-4 5.5-3.5 4.5-1.4C15.8 8 12 8 12 8z" stroke-width="1.6" fill="none"/>',
   ),

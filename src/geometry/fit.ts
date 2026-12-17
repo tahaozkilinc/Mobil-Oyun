@@ -80,6 +80,7 @@ export interface Placement extends FitScore {
 }
 
 const REFINE_STEPS = [1 / 32, 1 / 64, 1 / 128, 1 / 512];
+const QUICK_REFINE_STEPS = [1 / 32, 1 / 128];
 const REFINE_DIRECTIONS: readonly Vec2[] = [vec(1, 0), vec(-1, 0), vec(0, 1), vec(0, -1)];
 const MAX_REFINE_ITERATIONS_PER_STEP = 6;
 const DIMENSION_RATIO_FLOOR = 0.6;
@@ -130,9 +131,15 @@ interface Candidate {
   fit: FitScore;
 }
 
-function refine(pieceArea: number, rotated: Shape, target: FitTarget, start: Candidate): Candidate {
+function refine(
+  pieceArea: number,
+  rotated: Shape,
+  target: FitTarget,
+  start: Candidate,
+  steps: readonly number[],
+): Candidate {
   let best = start;
-  for (const step of REFINE_STEPS) {
+  for (const step of steps) {
     for (let iteration = 0; iteration < MAX_REFINE_ITERATIONS_PER_STEP; iteration++) {
       let improved = false;
       for (const dir of REFINE_DIRECTIONS) {
@@ -168,11 +175,15 @@ export const isOversize = (fit: FitScore): boolean =>
 export const placementGrade = (fit: FitScore): FitGrade | null =>
   isOversize(fit) ? null : gradeFit(fit.score);
 
-/** Best placement of the piece on one target over the target's allowed rotations. */
+/**
+ * Best placement of the piece on one target over the target's allowed rotations. A quick fit
+ * (used for the live preview while the finger is still moving) refines the position more coarsely.
+ */
 export function fitPieceToTarget(
   piece: Shape,
   target: FitTarget,
   pieceArea = shapeArea(piece),
+  quick = false,
 ): Placement | null {
   const areaRatio = Math.min(pieceArea, target.area) / Math.max(pieceArea, target.area);
   if (areaRatio < NEAR_MISS_FIT) return null;
@@ -187,7 +198,8 @@ export function fitPieceToTarget(
       if (!top || fit.score > top.fit.score) top = { offset, fit };
     }
     if (!top || top.fit.score < NEAR_MISS_FIT - 0.15) continue;
-    if (top.fit.score < 1 - 1e-9) top = refine(pieceArea, rotated, target, top);
+    if (top.fit.score < 1 - 1e-9)
+      top = refine(pieceArea, rotated, target, top, quick ? QUICK_REFINE_STEPS : REFINE_STEPS);
     if (!best || top.fit.score > best.score) {
       best = { targetId: target.id, turns, offset: top.offset, ...top.fit };
     }
@@ -198,12 +210,38 @@ export function fitPieceToTarget(
   return best;
 }
 
-/** Finds the best target for the piece; ties prefer the target listed first. */
-export function findBestPlacement(piece: Shape, targets: readonly FitTarget[]): Placement | null {
+const shapeKeys = new WeakMap<FitTarget, string>();
+
+/** Same outline (wherever it sits) and same allowed turns: such targets always score alike. */
+function targetKey(target: FitTarget): string {
+  let key = shapeKeys.get(target);
+  if (key === undefined) {
+    const { minX, minY } = target.bounds;
+    const ring = (r: readonly Vec2[]): string =>
+      r.map((p) => `${(p.x - minX).toFixed(4)},${(p.y - minY).toFixed(4)}`).join(';');
+    key = `${target.rotations.join('')}|${ring(target.shape.outer)}|${target.shape.holes.map(ring).join('|')}`;
+    shapeKeys.set(target, key);
+  }
+  return key;
+}
+
+/**
+ * Finds the best target for the piece; ties prefer the target listed first. Gaps with the same
+ * outline are measured once, which matters in big rooms full of identical gaps.
+ */
+export function findBestPlacement(
+  piece: Shape,
+  targets: readonly FitTarget[],
+  quick = false,
+): Placement | null {
   const pieceArea = shapeArea(piece);
   let best: Placement | null = null;
+  const seen = new Set<string>();
   for (const target of targets) {
-    const placement = fitPieceToTarget(piece, target, pieceArea);
+    const key = targetKey(target);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const placement = fitPieceToTarget(piece, target, pieceArea, quick);
     if (placement && (!best || placement.score > best.score + 1e-9)) best = placement;
   }
   return best;

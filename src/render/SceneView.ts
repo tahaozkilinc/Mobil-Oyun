@@ -77,7 +77,9 @@ export class SceneView {
 
   constructor(private readonly container: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      // Multisampling is the costliest part of a frame on weak phone GPUs; there the higher
+      // pixel ratio already smooths the edges enough.
+      antialias: !lowEnd,
       alpha: true,
       powerPreference: 'high-performance',
     });
@@ -186,12 +188,6 @@ export class SceneView {
 
   shake(amount: number): void {
     this.shakeAmount = Math.max(this.shakeAmount, amount);
-  }
-
-  /** Renders one frame now and returns it as a PNG data URL (used for before/after shots). */
-  snapshot(): string {
-    this.renderer.render(this.scene, this.camera);
-    return this.canvas.toDataURL('image/png');
   }
 
   dispose(): void {

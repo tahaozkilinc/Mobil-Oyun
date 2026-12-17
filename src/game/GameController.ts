@@ -39,6 +39,8 @@ import { LevelSession } from './LevelSession';
 const ROOM_STAGE = { center: new THREE.Vector3(0, 0, -3.2), width: 6.8, depth: 5.8, maxScale: 1.7 };
 const BENCH_ORIGIN = new THREE.Vector3(0, -0.5, 0.5);
 const TAP_MAX_PX = 12;
+/** Least time between two fit measurements of the live cut preview (ms). */
+const PREVIEW_FIT_MS = 80;
 /** Generous so that a slow mouse click still counts as a tap. */
 const TAP_MAX_MS = 900;
 /**
@@ -78,8 +80,6 @@ export interface HudState {
 
 export interface LevelOutcome {
   readonly result: LevelResult;
-  readonly before: string | null;
-  readonly after: string | null;
   readonly seconds: number;
   /** Highest placement streak reached in the level. */
   readonly maxCombo: number;
@@ -163,7 +163,6 @@ export class GameController {
   private locked = false;
   private finished = false;
   private disposed = false;
-  private before: string | null = null;
   private maxCombo = 0;
   private readonly startedAt = performance.now();
   private catTimer: ReturnType<typeof setTimeout> | null = null;
@@ -206,9 +205,8 @@ export class GameController {
     });
   }
 
-  /** Brings the first slabs in and captures the "before" picture. */
+  /** Brings the first slabs in. */
   async start(): Promise<void> {
-    this.before = this.captureRoom();
     const events = this.session.start();
     await this.play(events);
     if (this.cat && !this.disposed) this.scheduleCat(1.5);
@@ -753,8 +751,18 @@ export class GameController {
       this.showLabel(mesh, s.samples[s.samples.length - 1], cut, null, true);
       return;
     }
+    // Measuring the fit is the costly part of the preview: the line follows the finger every
+    // frame, but the fit (colour, % and lit gap) is re-measured at most every PREVIEW_FIT_MS.
+    const now = performance.now();
+    if (now - this.lastFitAt < PREVIEW_FIT_MS) {
+      this.cutLine.show(mesh, cut.preview, mesh.height, mesh.scale.x, this.lastTone);
+      this.showLabel(mesh, s.samples[s.samples.length - 1], cut, null, true);
+      this.previewDirty = true;
+      return;
+    }
+    this.lastFitAt = now;
     this.previewKey = key;
-    const preview = this.session.previewCut(id, cut);
+    const preview = this.session.previewCut(id, cut, true);
     let best: Placement | null = null;
     for (const p of preview?.placements ?? []) if (p && (!best || p.score > best.score)) best = p;
     const grade = best ? placementGrade(best) : null;
@@ -769,6 +777,7 @@ export class GameController {
             : grade === 'miss'
               ? 'miss'
               : 'idle';
+    this.lastTone = tone;
     this.cutLine.show(mesh, cut.preview, mesh.height, mesh.scale.x, tone);
     const lit = best && (grade === 'perfect' || grade === 'good') ? best.targetId : (guide?.slotId ?? null);
     if (lit) this.room.highlightSlot(lit, theme().cutLine[tone]);
@@ -778,6 +787,8 @@ export class GameController {
   }
 
   private lastPreviewScore: number | null = null;
+  private lastFitAt = 0;
+  private lastTone: CutLineTone = 'idle';
 
   private showLabel(
     mesh: PieceMesh,
@@ -1246,53 +1257,13 @@ export class GameController {
     );
     sweepUniforms.uSweepGain.value = 0;
     if (this.disposed) return;
-    const after = this.captureRoom();
     const result = computeResult(this.session.stats(), this.level.par);
     this.ctx.overlay.announce(t('a11y.levelDone', { n: result.stars }));
     this.ctx.onComplete({
       result,
-      before: this.before,
-      after,
       seconds: (performance.now() - this.startedAt) / 1000,
       maxCombo: this.maxCombo,
     });
-  }
-
-  /**
-   * Renders now and crops the room out of the canvas onto the sky gradient. Used for the
-   * before/after comparison and the share picture.
-   */
-  private captureRoom(): string | null {
-    try {
-      const view = this.ctx.view;
-      view.renderer.render(view.scene, view.camera);
-      const canvas = view.canvas;
-      const rect = canvas.getBoundingClientRect();
-      const pts = this.room.framePoints().map((p) => view.toClient(p));
-      const pad = 12;
-      const x0 = Math.max(rect.left, Math.min(...pts.map((p) => p.x)) - pad);
-      const x1 = Math.min(rect.right, Math.max(...pts.map((p) => p.x)) + pad);
-      const y0 = Math.max(rect.top, Math.min(...pts.map((p) => p.y)) - pad);
-      const y1 = Math.min(rect.bottom, Math.max(...pts.map((p) => p.y)) + pad);
-      const sx = canvas.width / rect.width;
-      const sy = canvas.height / rect.height;
-      const w = Math.max(1, Math.round((x1 - x0) * sx));
-      const h = Math.max(1, Math.round((y1 - y0) * sy));
-      const out = document.createElement('canvas');
-      out.width = w;
-      out.height = h;
-      const g = out.getContext('2d');
-      if (!g) return null;
-      const bg = g.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, theme().background.top);
-      bg.addColorStop(1, theme().background.bottom);
-      g.fillStyle = bg;
-      g.fillRect(0, 0, w, h);
-      g.drawImage(canvas, (x0 - rect.left) * sx, (y0 - rect.top) * sy, w, h, 0, 0, w, h);
-      return out.toDataURL('image/jpeg', 0.86);
-    } catch {
-      return null;
-    }
   }
 
   private emitHud(): void {
