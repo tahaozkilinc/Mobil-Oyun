@@ -114,6 +114,22 @@ export class SceneView {
     this.renderer.setAnimationLoop(null);
   }
 
+  /**
+   * Screens without 3D (the home map) park the view: one last frame, then no render loop, so an
+   * old phone's GPU is not clearing and compositing a full-screen canvas 60 times a second under
+   * the menu. Waking restarts the loop.
+   */
+  setIdle(idle: boolean): void {
+    if (idle === this.idle) return;
+    this.idle = idle;
+    if (idle) {
+      this.renderer.render(this.scene, this.camera);
+      this.stop();
+    } else this.start();
+  }
+
+  private idle = false;
+
   setMargins(margins: Margins): void {
     this.margins = margins;
     this.refit();

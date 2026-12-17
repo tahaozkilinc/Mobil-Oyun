@@ -93,6 +93,8 @@ export interface GameContext {
     toast(text: string, tone?: 'info' | 'warn' | 'good'): void;
     float(x: number, y: number, text: string, tone: 'perfect' | 'good' | 'miss' | 'coin'): void;
     label(text: string | null, x?: number, y?: number): void;
+    /** Marks where the finger went down for a cut and follows it ("move"), then lets go ("end"). */
+    trace(phase: 'start' | 'move' | 'end', x?: number, y?: number): void;
     announce(text: string): void;
   };
   readonly onHud: (hud: HudState) => void;
@@ -483,7 +485,10 @@ export class GameController {
       target: null,
     };
     this.ctx.view.canvas.setPointerCapture(e.pointerId);
-    if (mode === 'cut') this.addSample(e);
+    if (mode === 'cut') {
+      this.addSample(e);
+      if (this.activeId) this.ctx.overlay.trace('start', e.clientX, e.clientY);
+    }
   }
 
   private onMove(e: PointerEvent): void {
@@ -504,6 +509,7 @@ export class GameController {
     }
     const events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [e];
     for (const ce of events.length > 0 ? events : [e]) this.addSample(ce);
+    this.ctx.overlay.trace('move', e.clientX, e.clientY);
     this.previewDirty = true;
   }
 
@@ -514,6 +520,7 @@ export class GameController {
     this.stroke = null;
     this.strokeGuide = null;
     this.ctx.overlay.label(null);
+    this.ctx.overlay.trace('end');
     this.cutLine.hide();
     this.restoreHighlight();
     this.previewKey = '';
@@ -537,6 +544,7 @@ export class GameController {
     this.strokeGuide = null;
     this.cutLine.hide();
     this.ctx.overlay.label(null);
+    this.ctx.overlay.trace('end');
     this.restoreHighlight();
     this.previewKey = '';
     if (s?.mode === 'drag' && s.grab && !this.disposed) void this.arrangeBench(0.25);

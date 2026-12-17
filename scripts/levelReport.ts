@@ -20,7 +20,7 @@ export function formatReport(title: string, rows: readonly ReportRow[]): string 
   lines.push(`Solved by solver: ${rows.filter((r) => r.solve.solved).length} / ${rows.length}`);
   const discarded = rows.reduce((s, r) => s + (r.failedAttempts ?? 0), 0);
   if (rows.some((r) => r.failedAttempts !== undefined)) {
-    lines.push(`Discarded candidate levels (no solution found): ${discarded}`);
+    lines.push(`Discarded candidate levels (unsolved or over the difficulty target): ${discarded}`);
     lines.push(`Levels generated from a relaxed plan: ${rows.filter((r) => (r.relaxed ?? 0) > 0).length}`);
   }
   lines.push('');

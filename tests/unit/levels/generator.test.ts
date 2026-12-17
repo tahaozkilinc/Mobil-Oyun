@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { shapeArea } from '../../../src/geometry/shape';
-import { CAMPAIGN_LENGTH, campaignParams } from '../../../src/levels/campaign';
+import { CAMPAIGN_LENGTH, campaignParams, difficultyCap } from '../../../src/levels/campaign';
 import { generateLevel, isGenerated } from '../../../src/levels/generator';
 import { deserializeLevel, serializeLevel } from '../../../src/levels/serialize';
 import { solveLevel } from '../../../src/levels/solver';
@@ -15,6 +15,18 @@ describe('rng', () => {
 });
 
 describe('campaign plan', () => {
+  it('ramps difficulty smoothly and keeps the first house plain', () => {
+    for (let i = 1; i < CAMPAIGN_LENGTH; i++) {
+      expect(difficultyCap(i, false, false)).toBeGreaterThanOrEqual(difficultyCap(i - 1, false, false));
+    }
+    for (let i = 0; i < 6; i++) {
+      const p = campaignParams(i);
+      expect(p.tiling).toBe('square');
+      expect(p.slotCount).toBeLessThanOrEqual(3);
+      expect(p.mechanics).toEqual([]);
+    }
+  });
+
   it('has 150 levels with the right tool progression', () => {
     expect(CAMPAIGN_LENGTH).toBe(150);
     expect(campaignParams(0).tools).toEqual(['glassCutter']);

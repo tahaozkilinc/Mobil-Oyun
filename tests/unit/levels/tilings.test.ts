@@ -74,7 +74,7 @@ describe('floor tilings', () => {
   });
 
   it('introduces each tiling once in the campaign and generates the intro rooms', () => {
-    const intros = [2, 10, 45].map((i) => campaignParams(i));
+    const intros = [9, 31, 45].map((i) => campaignParams(i));
     expect(intros.map((p) => [p.introduces, p.tiling])).toEqual([
       ['diagonal', 'diagonal'],
       ['octagon', 'octagon'],

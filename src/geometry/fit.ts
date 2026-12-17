@@ -2,8 +2,10 @@ import { GeometryError, intersectionArea } from './boolean';
 import type { Bounds } from './bounds';
 import { boundsHeight, boundsOverlap, boundsWidth } from './bounds';
 import type { Shape } from './shape';
+import { distanceToRings } from './segment';
 import {
   placeShape,
+  pointInShape,
   rotateShapeQuarter,
   shapeArea,
   shapeBounds,
@@ -33,6 +35,12 @@ export function gradeFit(score: number): FitGrade | null {
  * graded, so a shape that takes several cuts (an octagon, a rounded corner) is never grabbed early.
  */
 export const OVERSIZE_COVERAGE = 0.995;
+/**
+ * Farthest a corner of the piece may stick out past the gap's edge. A slightly off cut stays well
+ * under it, but a corner that was never cut (an octagon's chamfer, a cabochon's round bite) does not,
+ * so such a piece is sent back for its missing cut instead of being laid with a corner overhanging.
+ */
+export const MAX_OVERHANG = 0.07;
 
 export interface FitTarget {
   readonly id: string;
@@ -60,6 +68,8 @@ export interface FitScore {
   /** Share of the piece that lands inside the slot; stops an uncut slab matching every slot. */
   readonly precision: number;
   readonly score: number;
+  /** How far the piece's farthest corner sticks out past the gap (only on final placements). */
+  readonly overhang?: number;
 }
 
 export interface Placement extends FitScore {
@@ -139,8 +149,20 @@ function refine(pieceArea: number, rotated: Shape, target: FitTarget, start: Can
   return best;
 }
 
+/** Distance the farthest vertex of a placed piece reaches outside the target shape. */
+export function overhangOf(placed: Shape, target: Shape): number {
+  const edges = [target.outer, ...target.holes];
+  let worst = 0;
+  for (const v of placed.outer) {
+    if (pointInShape(v, target)) continue;
+    const d = distanceToRings(v, edges);
+    if (d > worst) worst = d;
+  }
+  return worst;
+}
+
 export const isOversize = (fit: FitScore): boolean =>
-  fit.coverage >= OVERSIZE_COVERAGE && fit.score < PERFECT_FIT;
+  (fit.coverage >= OVERSIZE_COVERAGE && fit.score < PERFECT_FIT) || (fit.overhang ?? 0) > MAX_OVERHANG;
 
 /** Grade of a placement; null for no match and for an oversize piece that still needs trimming. */
 export const placementGrade = (fit: FitScore): FitGrade | null =>
@@ -171,6 +193,8 @@ export function fitPieceToTarget(
     }
     if (best.score >= 1 - 1e-9) break;
   }
+  if (best)
+    best = { ...best, overhang: overhangOf(placeShape(piece, best.turns, best.offset), target.shape) };
   return best;
 }
 

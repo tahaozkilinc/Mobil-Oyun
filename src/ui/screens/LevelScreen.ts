@@ -1,5 +1,6 @@
 import type { AppServices, Screen } from '../../app/types';
 import { uiScale } from '../scale';
+import { FingerTrace } from '../fingerTrace';
 import type { GameContext, HudState, LevelOutcome } from '../../game/GameController';
 import { GameController } from '../../game/GameController';
 import { ASSIST_PRESETS } from '../../geometry/snap';
@@ -64,7 +65,16 @@ const ASSIST_LABEL: Readonly<Record<AssistLevel, MessageKey>> = {
   normal: 'magnet.normal',
   off: 'magnet.off',
 };
-const INTRO_ICON: Readonly<Record<Mechanic | ToolId | Tiling, IconName>> = {
+/** Toolbar helpers the first house explains, one per room (campaign level index to helper). */
+const COACH_BY_LEVEL: Readonly<Record<number, Coach>> = { 1: 'magnet', 2: 'hint', 3: 'scrap' };
+type Coach = 'magnet' | 'hint' | 'scrap';
+/** How long the explained button glows after its card closes (ms). */
+const COACH_GLOW_MS = 4000;
+
+const INTRO_ICON: Readonly<Record<Mechanic | ToolId | Tiling | Coach, IconName>> = {
+  magnet: 'magnet',
+  hint: 'hint',
+  scrap: 'scrap',
   square: 'glassCutter',
   diagonal: 'tileDiagonal',
   octagon: 'tileOctagon',
@@ -86,6 +96,11 @@ const BOTTOM_GAP = 10;
 const HINT_COIN_PRICE = 40;
 /** Gap the camera keeps below the HUD, in layout px (room for the progress toasts). */
 const TOP_GAP = 56;
+/** How long the customer's line stays: a base plus reading time, within these bounds (ms). */
+const BUBBLE_BASE_MS = 2200;
+const BUBBLE_MS_PER_CHAR = 45;
+const BUBBLE_MIN_MS = 3500;
+const BUBBLE_MAX_MS = 7000;
 
 /**
  * One level on screen: the HUD, the toolbar, tutorial cards and the pause and out-of-material
@@ -94,6 +109,7 @@ const TOP_GAP = 56;
 export class LevelScreen implements Screen {
   readonly game: GameController;
   private readonly root: HTMLElement;
+  private bubbleEl: HTMLElement | null = null;
   private readonly hudEl: HTMLElement;
   private readonly toolbarEl: HTMLElement;
   private readonly progressFill: HTMLElement;
@@ -102,6 +118,7 @@ export class LevelScreen implements Screen {
   private readonly queueChip: HTMLElement;
   private readonly comboChip: HTMLElement;
   private readonly cutLabel: HTMLElement;
+  private readonly trace = new FingerTrace(() => this.root);
   private readonly toolButtons = new Map<ToolId, HTMLButtonElement>();
   private readonly scrapBtn: HTMLButtonElement;
   private readonly hintBtn: HTMLButtonElement;
@@ -206,9 +223,17 @@ export class LevelScreen implements Screen {
           h('p', { class: 'bubble__text' }, h('strong', { text: customer.name }), ' ', customer.line),
         )
       : null;
-    this.root = h('div', { class: 'screen screen--level' }, hud, bubble, toolbar, this.cutLabel);
+    this.root = h(
+      'div',
+      { class: 'screen screen--level' },
+      this.trace.el,
+      hud,
+      bubble,
+      toolbar,
+      this.cutLabel,
+    );
     app.ui.appendChild(this.root);
-    if (bubble) setTimeout(() => bubble.classList.add('is-gone'), 5200);
+    this.bubbleEl = bubble;
 
     app.view.canvas.setAttribute('aria-label', t('a11y.canvas'));
     app.view.canvas.setAttribute('role', 'img');
@@ -225,6 +250,7 @@ export class LevelScreen implements Screen {
         toast: (text, tone) => toast(text, tone),
         float: (x, y, text, tone) => floatText(x, y, text, tone),
         label: (text, x, y) => this.showLabel(text, x, y),
+        trace: (phase, x, y) => this.trace.update(phase, x, y),
         announce,
       },
       onHud: (state) => this.updateHud(state),
@@ -249,7 +275,23 @@ export class LevelScreen implements Screen {
     if (this.disposed) return;
     await this.showIntro();
     if (this.disposed) return;
+    this.showBubble();
     await this.game.start();
+  }
+
+  /** The customer's line appears as the room opens and leaves once there was time to read it. */
+  private showBubble(): void {
+    const bubble = this.bubbleEl;
+    if (!bubble) return;
+    bubble.classList.add('is-shown');
+    const ms = Math.min(
+      BUBBLE_MAX_MS,
+      Math.max(BUBBLE_MIN_MS, BUBBLE_BASE_MS + bubble.textContent.length * BUBBLE_MS_PER_CHAR),
+    );
+    setTimeout(() => {
+      bubble.classList.add('is-gone');
+      setTimeout(() => bubble.remove(), 600);
+    }, ms);
   }
 
   relayout(): void {
@@ -446,7 +488,9 @@ export class LevelScreen implements Screen {
   /** Tutorial card for a level that introduces a mechanic or tool (once per save). */
   private showIntro(): Promise<void> {
     const level = this.options.level;
-    const id = level.index === 0 && this.options.mode === 'campaign' ? 'firstCut' : level.introduces;
+    const campaign = this.options.mode === 'campaign';
+    const coach = campaign && !level.introduces ? (COACH_BY_LEVEL[level.index] ?? null) : null;
+    const id = level.index === 0 && campaign ? 'firstCut' : (level.introduces ?? coach);
     if (!id || this.app.save.data.seenIntros.includes(id)) return Promise.resolve();
     const ceremony = isToolId(id) && !this.app.save.data.toolsCelebrated.includes(id);
     return new Promise((resolve) => {
@@ -478,6 +522,7 @@ export class LevelScreen implements Screen {
             if (isToolId(id) && !d.toolsCelebrated.includes(id)) d.toolsCelebrated.push(id);
           });
           this.app.analytics.track({ name: 'tutorial_seen', id });
+          if (coach) this.glow(coach);
           resolve();
         },
       });
@@ -486,6 +531,13 @@ export class LevelScreen implements Screen {
         this.app.haptics.play('success');
       }
     });
+  }
+
+  /** Points at the button a tutorial card just explained. */
+  private glow(coach: Coach): void {
+    const btn = coach === 'magnet' ? this.magnetBtn : coach === 'hint' ? this.hintBtn : this.scrapBtn;
+    btn.classList.add('is-coached');
+    setTimeout(() => btn.classList.remove('is-coached'), COACH_GLOW_MS);
   }
 
   private openPause(): void {

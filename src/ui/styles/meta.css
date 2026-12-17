@@ -93,6 +93,9 @@
 
 .house-card {
   flex: none;
+  /* Cards off screen are neither laid out nor painted (25 cards, 150 stops), which keeps old phones smooth. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 290px;
   padding: 10px 12px 12px;
   border: 4px solid var(--c-gold);
   border-radius: var(--r-lg);
@@ -168,7 +171,7 @@
 
 .house-card__stops {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 6px;
   margin: 10px 0 0;
   padding: 0;
@@ -186,8 +189,10 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: 46px;
-  height: 46px;
+  /* Six stops always fit the card: the node shrinks with its column on narrow screens. */
+  width: min(46px, 100%);
+  height: auto;
+  aspect-ratio: 1;
   padding: 0;
   border: 3px solid rgba(20, 24, 40, 0.55);
   border-radius: 50%;

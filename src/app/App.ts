@@ -29,6 +29,7 @@ import { h } from '../ui/dom';
 import { openWorkshopRoom, openWorkshopSummary, questName } from '../ui/panels/meta';
 import { openResults } from '../ui/panels/results';
 import { portrait } from '../ui/portraits';
+import { playSplash, splashWanted } from '../ui/splash';
 import { MyHomeScreen } from '../ui/screens/MyHomeScreen';
 import { MockAdPresenter, MockPurchaseConfirmer } from '../ui/presenters';
 import { HomeScreen } from '../ui/screens/HomeScreen';
@@ -64,6 +65,8 @@ export class App implements AppServices {
   readonly campaign: CampaignInfo;
   private saveManager: SaveManager | null = null;
 
+  private readonly rootEl: HTMLElement;
+
   constructor(root: HTMLElement) {
     applyTokens();
     const stage = h('div', { class: 'stage' });
@@ -71,6 +74,7 @@ export class App implements AppServices {
     this.overlay = h('div', { class: 'overlay-layer' });
     const live = h('div', { class: 'sr-only', attrs: { 'aria-live': 'polite', 'aria-atomic': 'true' } });
     root.append(stage, this.ui, this.overlay, live);
+    this.rootEl = root;
     applyUiScale(root);
     // Rotation, folding, split screen and window resizes: rescale the interface, then let the
     // screen re-measure its HUD so the 3D view stays clear of it.
@@ -97,9 +101,12 @@ export class App implements AppServices {
       this.ads = admob;
       void admob.start();
     } else {
-      this.ads = monetized
-        ? new MockAdService(new MockAdPresenter(this.overlay), this.analytics)
-        : new NoAdService();
+      // The web preview of an AdMob build keeps the "watch a video" offers (extra cuts, spare slab,
+      // hint) working with the stand-in player, so the reward flow can be tried before release.
+      this.ads =
+        monetized || mode === 'admob'
+          ? new MockAdService(new MockAdPresenter(this.overlay), this.analytics)
+          : new NoAdService();
     }
     this.purchases = monetized
       ? new MockPurchaseService(new MockPurchaseConfirmer(), this.analytics)
@@ -127,6 +134,8 @@ export class App implements AppServices {
   }
 
   async boot(): Promise<void> {
+    // The opening title plays while the save and the campaign load underneath it.
+    const splash = splashWanted(location.search) ? playSplash(this.rootEl) : Promise.resolve();
     this.saveManager = await SaveManager.load(createStore());
     this.levelCount = await campaignSize();
     this.roomKinds = await campaignRoomKinds();
@@ -140,6 +149,7 @@ export class App implements AppServices {
     const direct = params.get('level');
     if (direct !== null) await this.playCampaign(Math.max(0, Number(direct) || 0));
     else this.showHome();
+    await splash;
   }
 
   applySettings(): void {

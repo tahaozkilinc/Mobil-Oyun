@@ -10,11 +10,15 @@ export const CAMPAIGN_LENGTH = LEVELS_PER_HOUSE * HOUSE_COUNT;
 const BREATHER_PERIOD = 5;
 const CAMPAIGN_SEED = 'fayans-ustasi-campaign-v1';
 const BASE_SLOTS = 3;
+/** The first house keeps rooms tiny while the coach cards explain the basics. */
+const FIRST_HOUSE_SLOTS = 2;
 /** One more slot every this many houses. */
-const HOUSES_PER_EXTRA_SLOT = 3;
+const HOUSES_PER_EXTRA_SLOT = 4;
+/** Until this house the wave adds at most one slot, so early rooms grow slowly. */
+const GENTLE_WAVE_HOUSES = 4;
 const MAX_SLOTS = 10;
 /** Extra slots by position inside a house: a gentle wave of longer and shorter rooms. */
-const SLOT_WAVE: readonly number[] = [0, 1, 2, 0, 2, 1];
+const SLOT_WAVE: readonly number[] = [0, 1, 1, 0, 2, 1];
 const FULL_SLOT_SHARE_MIN = 0.1;
 const FULL_SLOT_SHARE_MAX = 0.3;
 const CUT_LIMIT_CHANCE = 0.45;
@@ -24,6 +28,9 @@ const ONE_EXTRA_MECHANIC_FROM_HOUSE = 5;
 /** Spare cuts per slab beyond what the solver needed: generous, so a slip is not the end of a slab. */
 const SLACK_BREATHER = 5;
 const SLACK_DEFAULT = 4;
+const SLACK_EARLY = 5;
+/** Houses that get the early, extra generous cut allowance. */
+const EARLY_HOUSES = 4;
 const SLACK_LIMITED = 2;
 const SPARE_SLAB_CHANCE = 0.4;
 const GENEROUS_HOUSES = 2;
@@ -39,8 +46,20 @@ const ROUND_ROOM_BASE_SIDE = 4.25;
 const ROUND_ROOM_SIDE_PER_SLOT = 0.25;
 const ROUND_ROOM_SLOTS_BEFORE_GROWTH = 6;
 const ROOM_STEP = 0.125;
-/** Share of ordinary rooms laid in one of the special tilings once they have been introduced. */
-const TILING_CHANCE = 0.4;
+/** Share of ordinary rooms laid in one of the special tilings once they are fully familiar. */
+const TILING_CHANCE = 0.45;
+/** Levels over which a newly introduced tiling grows from rare to its full share. */
+const TILING_RAMP_LEVELS = 30;
+/**
+ * Difficulty target: the cap rises smoothly from START to START + RISE over the campaign, so every
+ * house is a little harder than the one before and no level jumps far ahead of its neighbours.
+ */
+const DIFFICULTY_START = 5;
+const DIFFICULTY_RISE = 15;
+const DIFFICULTY_CURVE = 1.15;
+/** Breathers and levels that teach something new stay well under the curve. */
+const BREATHER_DIFFICULTY_SHARE = 0.6;
+const INTRO_DIFFICULTY_SHARE = 0.75;
 /** Room shapes whose straight walls suit the special tilings (round obstacles would crowd them). */
 const TILING_ARCHETYPES: readonly Archetype[] = ['rect', 'lshape', 'slanted', 'columns'];
 /** Octagon and cabochon gaps take four cuts each, so their rooms stay small. */
@@ -68,13 +87,11 @@ export const HOUSES: readonly HousePlan[] = [
   {
     rooms: ['bathroom', 'kitchen', 'hallway', 'balcony', 'pantry', 'livingRoom'],
     archetypes: ['rect'],
-    tilings: { 2: 'diagonal' },
   },
   {
     rooms: ['kitchen', 'bathroom', 'laundry', 'hallway', 'balcony', 'livingRoom'],
     archetypes: ['rect', 'lshape'],
-    introductions: { 2: 'cutLimit' },
-    tilings: { 4: 'octagon' },
+    tilings: { 3: 'diagonal' },
   },
   {
     rooms: ['bathroom', 'terrace', 'kitchen', 'hallway', 'balcony', 'shop'],
@@ -84,7 +101,7 @@ export const HOUSES: readonly HousePlan[] = [
   {
     rooms: ['cafe', 'kitchen', 'bathroom', 'cafe', 'hallway', 'cafe'],
     archetypes: ['slanted', 'beams', 'rect', 'lshape'],
-    introductions: { 1: 'pattern' },
+    introductions: { 1: 'pattern', 4: 'cutLimit' },
   },
   {
     rooms: ['livingRoom', 'kitchen', 'bathroom', 'hallway', 'shop', 'livingRoom'],
@@ -94,7 +111,8 @@ export const HOUSES: readonly HousePlan[] = [
   {
     rooms: ['shop', 'bathroom', 'kitchen', 'terrace', 'hallway', 'shop'],
     archetypes: ['beams', 'columns', 'slanted', 'lshape'],
-    introductions: { 1: 'broken' },
+    introductions: { 3: 'broken' },
+    tilings: { 1: 'octagon' },
   },
   {
     rooms: ['poolside', 'garden', 'poolside', 'terrace', 'poolside', 'garden'],
@@ -226,14 +244,24 @@ function introducedBefore(levelIndex: number): Mechanic[] {
   return found;
 }
 
-function tilingsBefore(levelIndex: number): Tiling[] {
-  const found: Tiling[] = [];
+/** Tilings introduced before a level, each with the level index that introduced it. */
+function tilingsBefore(levelIndex: number): { tiling: Tiling; at: number }[] {
+  const found: { tiling: Tiling; at: number }[] = [];
   HOUSES.forEach((house, h) => {
     for (const [pos, tiling] of Object.entries(house.tilings ?? {})) {
-      if (h * LEVELS_PER_HOUSE + Number(pos) < levelIndex) found.push(tiling);
+      const at = h * LEVELS_PER_HOUSE + Number(pos);
+      if (at < levelIndex) found.push({ tiling, at });
     }
   });
   return found;
+}
+
+/** Highest difficulty score a level should reach, following the campaign's smooth curve. */
+export function difficultyCap(index: number, breather: boolean, intro: boolean): number {
+  const progress = index / (CAMPAIGN_LENGTH - 1);
+  const target = DIFFICULTY_START + DIFFICULTY_RISE * progress ** DIFFICULTY_CURVE;
+  const share = breather ? BREATHER_DIFFICULTY_SHARE : intro ? INTRO_DIFFICULTY_SHARE : 1;
+  return Math.round(target * share * 10) / 10;
 }
 
 /**
@@ -249,10 +277,22 @@ function tilingFor(
 ): Tiling {
   if (intro) return intro;
   if (quiet || !TILING_ARCHETYPES.includes(archetype)) return 'square';
-  const known = tilingsBefore(index).filter((t) => tools.includes(TILING_TOOL[t]));
-  if (known.length === 0) return 'square';
+  // A tiling starts rare right after its intro and grows to its full share over the next levels,
+  // so the player meets it a few times before it becomes common.
+  const known = tilingsBefore(index)
+    .filter((t) => tools.includes(TILING_TOOL[t.tiling]))
+    .map((t) => ({ tiling: t.tiling, weight: Math.min(1, (index - t.at) / TILING_RAMP_LEVELS) }));
+  const total = known.reduce((sum, t) => sum + t.weight, 0);
+  if (total === 0) return 'square';
   const rng = new Rng(hashSeed(`${CAMPAIGN_SEED}:tiling`, index));
-  return rng.chance(TILING_CHANCE) ? rng.pick(known) : 'square';
+  const strongest = Math.max(...known.map((t) => t.weight));
+  if (!rng.chance(TILING_CHANCE * strongest)) return 'square';
+  let roll = rng.range(0, total);
+  for (const t of known) {
+    roll -= t.weight;
+    if (roll <= 0) return t.tiling;
+  }
+  return known[known.length - 1].tiling;
 }
 
 function roomSize(slotCount: number, archetype: Archetype, rng: Rng): { width: number; depth: number } {
@@ -292,8 +332,9 @@ export function campaignParams(index: number): LevelParams {
         : house.archetypes[(position + houseIndex) % house.archetypes.length];
 
   const tier = houseIndex;
-  const base = BASE_SLOTS + Math.floor(tier / HOUSES_PER_EXTRA_SLOT);
-  let slotCount = breather ? Math.max(2, base - 1) : base + SLOT_WAVE[position];
+  const base = tier === 0 ? FIRST_HOUSE_SLOTS : BASE_SLOTS + Math.floor(tier / HOUSES_PER_EXTRA_SLOT);
+  const wave = tier < GENTLE_WAVE_HOUSES ? Math.min(1, SLOT_WAVE[position]) : SLOT_WAVE[position];
+  let slotCount = breather ? Math.max(2, base - 1) : base + wave;
   if (introduces) slotCount = Math.max(2, base - 1);
   if (index === 0) slotCount = 2;
   slotCount = Math.min(slotCount, MAX_SLOTS);
@@ -330,7 +371,13 @@ export function campaignParams(index: number): LevelParams {
   }
 
   const cutLimited = mechanics.includes('cutLimit');
-  const cutSlack = breather ? SLACK_BREATHER : cutLimited ? SLACK_LIMITED : SLACK_DEFAULT;
+  const cutSlack = breather
+    ? SLACK_BREATHER
+    : cutLimited
+      ? SLACK_LIMITED
+      : tier < EARLY_HOUSES
+        ? SLACK_EARLY
+        : SLACK_DEFAULT;
   const spareSlabs =
     breather || tier < GENEROUS_HOUSES || introduces ? 1 : rng.chance(SPARE_SLAB_CHANCE) ? 1 : 0;
   const longSlabChance = Math.min(
@@ -358,6 +405,7 @@ export function campaignParams(index: number): LevelParams {
     spareSlabs,
     introduces,
     breather,
+    maxDifficulty: difficultyCap(index, breather, !!introduces),
   };
 }
 

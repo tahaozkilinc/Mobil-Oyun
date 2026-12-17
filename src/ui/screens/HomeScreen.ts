@@ -137,13 +137,19 @@ export class HomeScreen implements Screen {
     );
     app.ui.appendChild(this.root);
     app.view.setFramePoints([]);
+    app.view.setIdle(true);
     this.refreshBadges();
     this.unsubscribe = app.save.onChange((d) => {
       this.coinText.textContent = String(d.coins);
     });
     if (currentCard) {
       const target = currentCard;
-      requestAnimationFrame(() => target.scrollIntoView({ block: 'center' }));
+      // Cards off screen skip rendering and only have an estimated height, so the first jump can
+      // land a little off; a second one, once the cards around the target are real, settles it.
+      requestAnimationFrame(() => {
+        target.scrollIntoView({ block: 'center' });
+        requestAnimationFrame(() => target.scrollIntoView({ block: 'center' }));
+      });
     }
   }
 
@@ -245,6 +251,7 @@ export class HomeScreen implements Screen {
 
   dispose(): void {
     this.unsubscribe();
+    this.app.view.setIdle(false);
     this.root.remove();
   }
 }

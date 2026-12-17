@@ -48,6 +48,11 @@ export interface LevelParams {
   readonly spareSlabs: number;
   readonly introduces: Mechanic | ToolId | Tiling | null;
   readonly breather: boolean;
+  /**
+   * Difficulty score this level should stay under. Candidates above it are set aside while more
+   * seeds are tried; if none fits, the easiest solvable one is kept.
+   */
+  readonly maxDifficulty?: number;
 }
 
 export interface GeneratedLevel {
@@ -63,6 +68,10 @@ export interface GenerationFailure {
 }
 
 const MAX_ATTEMPTS = 24;
+/** Seeds tried to bring a level under its difficulty cap before the easiest one is taken. */
+const DIFFICULTY_ATTEMPTS = 14;
+/** A candidate within this factor of the cap is close enough to stop searching. */
+const NEAR_CAP = 1.2;
 const ATTEMPT_SEED_STRIDE = 7919;
 const UNLIMITED_BUDGET = 99;
 const GLASS_SLOTS_MAX = 2;
@@ -309,20 +318,51 @@ function attempt(params: LevelParams, seed: number): GeneratedLevel {
   return { level, solve: verified, attempts: 1 };
 }
 
-/** Generates a level and proves it solvable; tries new seeds until the solver succeeds. */
+/**
+ * Generates a level and proves it solvable; tries new seeds until the solver succeeds and, when the
+ * params set a difficulty cap, until a candidate stays under it.
+ */
 export function generateLevel(params: LevelParams): GeneratedLevel | GenerationFailure {
   const reasons: string[] = [];
+  let easiest: GeneratedLevel | null = null;
+  let tries = 0;
   for (let i = 0; i < MAX_ATTEMPTS; i++) {
     const seed = (params.seed + i * ATTEMPT_SEED_STRIDE) >>> 0;
+    tries = i + 1;
     try {
       const generated = attempt(params, seed);
-      return { ...generated, attempts: i + 1 };
+      const cap = params.maxDifficulty;
+      if (cap === undefined || generated.level.difficulty.score <= cap)
+        return { ...generated, attempts: tries };
+      if (!easiest || generated.level.difficulty.score < easiest.level.difficulty.score) easiest = generated;
+      reasons.push(`difficulty ${generated.level.difficulty.score} over ${cap}`);
+      // Stop early once a candidate is close to the cap; a far outlier keeps trying more seeds.
+      if (i + 1 >= DIFFICULTY_ATTEMPTS && easiest.level.difficulty.score <= cap * NEAR_CAP) break;
     } catch (error: unknown) {
       if (!(error instanceof AttemptFailed) && !(error instanceof GeometryError)) throw error;
       reasons.push(error.message);
     }
   }
-  return { params, attempts: MAX_ATTEMPTS, reasons };
+  // Every seed came out far too hard for this point of the campaign: try once more with one slot
+  // fewer, and keep whichever level is easier.
+  const cap = params.maxDifficulty;
+  if (
+    easiest &&
+    cap !== undefined &&
+    easiest.level.difficulty.score > cap * NEAR_CAP &&
+    params.slotCount > 2
+  ) {
+    const smaller = generateLevel({
+      ...params,
+      slotCount: params.slotCount - 1,
+      fullSlots: Math.min(params.fullSlots, params.slotCount - 2),
+    });
+    if ('level' in smaller && smaller.level.difficulty.score < easiest.level.difficulty.score) {
+      return { ...smaller, attempts: tries + smaller.attempts };
+    }
+  }
+  if (easiest) return { ...easiest, attempts: tries };
+  return { params, attempts: tries, reasons };
 }
 
 export const isGenerated = (r: GeneratedLevel | GenerationFailure): r is GeneratedLevel => 'level' in r;
