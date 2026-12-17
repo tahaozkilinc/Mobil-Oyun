@@ -127,6 +127,8 @@ export const en: Messages = {
   'settings.version': 'Version {v}',
   'settings.purchases': 'Purchases',
   'settings.resetProgress': 'Reset progress',
+  'settings.adPrivacy': 'Ad privacy options',
+  'ads.unavailable': 'No ad is ready right now, try again in a moment.',
   'settings.resetConfirm': 'All progress will be deleted. Are you sure?',
 
   'intro.firstCut.title': 'Your first cut',

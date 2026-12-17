@@ -18,6 +18,7 @@ import { addLeaderboardEntry, SaveManager } from '../meta/save';
 import { SceneView } from '../render/SceneView';
 import type { AdService } from '../services/ads';
 import { MockAdService, NoAdService } from '../services/ads';
+import { AdMobAdService, adMobIdsFromEnv } from '../services/admob';
 import { MockAnalytics } from '../services/analytics';
 import { HapticsService } from '../services/haptics';
 import type { PurchaseService } from '../services/purchases';
@@ -86,10 +87,20 @@ export class App implements AppServices {
     });
     this.view = new SceneView(stage);
     // Store builds made with VITE_MONETIZATION=off ship no stand-in ads or prices.
-    const monetized = import.meta.env.VITE_MONETIZATION !== 'off';
-    this.ads = monetized
-      ? new MockAdService(new MockAdPresenter(this.overlay), this.analytics)
-      : new NoAdService();
+    // "admob" builds show real AdMob ads inside the Android app (none on the web) and no paid items yet.
+    const mode = import.meta.env.VITE_MONETIZATION ?? 'mock';
+    const monetized = mode === 'mock';
+    if (mode === 'admob' && Capacitor.isNativePlatform()) {
+      const admob = new AdMobAdService(adMobIdsFromEnv(import.meta.env), this.analytics, () =>
+        toast(t('ads.unavailable')),
+      );
+      this.ads = admob;
+      void admob.start();
+    } else {
+      this.ads = monetized
+        ? new MockAdService(new MockAdPresenter(this.overlay), this.analytics)
+        : new NoAdService();
+    }
     this.purchases = monetized
       ? new MockPurchaseService(new MockPurchaseConfirmer(), this.analytics)
       : new NoPurchaseService();

@@ -128,6 +128,8 @@ export const tr = {
   'settings.version': 'Sürüm {v}',
   'settings.purchases': 'Satın almalar',
   'settings.resetProgress': 'İlerlemeyi sıfırla',
+  'settings.adPrivacy': 'Reklam gizlilik seçenekleri',
+  'ads.unavailable': 'Reklam şu an hazır değil, biraz sonra tekrar dene.',
   'settings.resetConfirm': 'Tüm ilerleme silinecek. Emin misin?',
 
   'intro.firstCut.title': 'İlk kesim',

@@ -95,6 +95,15 @@ export function openSettings(app: AppServices, onChanged?: () => void): void {
     ),
     app.purchases.available ? h('h3', { class: 'settings__heading', text: t('settings.purchases') }) : null,
     app.purchases.available ? h('div', { class: 'settings__shop' }, removeAds, restore) : null,
+    app.ads.hasPrivacyOptions && app.ads.showPrivacyOptions
+      ? button({
+          label: t('settings.adPrivacy'),
+          icon: 'eye',
+          tone: 'secondary',
+          size: 'sm',
+          onClick: () => void app.ads.showPrivacyOptions?.(),
+        })
+      : null,
     h(
       'div',
       { class: 'settings__footer' },

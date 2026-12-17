@@ -12,6 +12,9 @@ export interface AdService {
   /** Between levels only; returns true if an ad was actually shown. */
   maybeShowInterstitial(levelsCompleted: number): Promise<boolean>;
   setAdsRemoved(removed: boolean): void;
+  /** True when the player's region needs a way to change their ad consent (shown in Settings). */
+  readonly hasPrivacyOptions?: boolean;
+  showPrivacyOptions?(): Promise<void>;
 }
 
 export interface InterstitialPolicy {
