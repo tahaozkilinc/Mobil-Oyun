@@ -148,7 +148,10 @@ export function createWaterMaterial(
   }) as FxMaterial;
 }
 
-/** Dashed cut preview line; the dashes march so a still finger still reads as "live". */
+/**
+ * Cut preview line: a solid bright core with a dark outline, so it reads on light and dark tiles
+ * alike, and lighter dashes marching along it so a still finger still reads as "live".
+ */
 export function createCutLineMaterial(color: THREE.ColorRepresentation): FxMaterial {
   return new THREE.ShaderMaterial({
     vertexShader: ribbonVertex,
@@ -159,11 +162,14 @@ export function createCutLineMaterial(color: THREE.ColorRepresentation): FxMater
       uniform float uTime;
       varying vec2 vUv;
       void main() {
+        float y = abs(vUv.y - 0.5) * 2.0;
+        float body = 1.0 - smoothstep(0.82, 1.0, y);
+        float core = 1.0 - smoothstep(0.42, 0.58, y);
         float d = fract(vUv.x / uDash - uTime * 1.5);
-        float on = step(0.4, d);
-        float core = 1.0 - smoothstep(0.25, 0.5, abs(vUv.y - 0.5));
-        float a = max(on * core, core * 0.25) * uOpacity;
-        gl_FragColor = vec4(mix(vec3(0.12, 0.14, 0.22), uColor, core), a);
+        float dash = step(0.5, d);
+        vec3 lit = mix(uColor, vec3(1.0), dash * 0.55);
+        vec3 col = mix(vec3(0.07, 0.09, 0.16), lit, core);
+        gl_FragColor = vec4(col, body * mix(0.8, 1.0, core) * uOpacity);
         ${colorspace}
       }
     `,

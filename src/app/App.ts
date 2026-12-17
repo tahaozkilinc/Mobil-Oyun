@@ -45,6 +45,8 @@ const WORKSHOP_COIN_SHARE = 0.5;
 const WORKSHOP_ATTEMPTS = 6;
 /** Coins for finishing every room of a house for the first time. */
 const HOUSE_BONUS = 100;
+/** Hints for finishing a house: the only steady source of hints, so they stay precious. */
+const HOUSE_HINT_REWARD = 1;
 
 /**
  * Top-level application: owns the renderer, services and save, and switches between screens.
@@ -257,6 +259,8 @@ export class App implements AppServices {
       };
       d.unlocked = Math.max(d.unlocked, Math.min(level.index + 1, this.levelCount - 1));
       d.coins += coins + bonus;
+      // Hints are kept scarce: one is earned for each finished house, none for single rooms.
+      if (houseDone) d.hints += HOUSE_HINT_REWARD;
       d.stats.cuts += r.cuts;
       d.stats.perfects += r.perfectCount;
       d.stats.levelsCompleted += 1;
@@ -282,7 +286,9 @@ export class App implements AppServices {
         ),
         line,
       },
-      banner: houseDone ? `${t('house.done')} ${t('house.bonus', { n: HOUSE_BONUS })}` : undefined,
+      banner: houseDone
+        ? `${t('house.done')} ${t('house.bonus', { n: HOUSE_BONUS })} ${t('house.hint', { n: HOUSE_HINT_REWARD })}`
+        : undefined,
       onNext: hasNext ? () => void this.nextLevel(level.index + 1) : undefined,
       onReplay: () => this.startLevel(level),
       onHome: () => this.showHome(),

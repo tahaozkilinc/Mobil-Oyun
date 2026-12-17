@@ -71,8 +71,7 @@ export const tr = {
 
   'oom.title': 'Malzeme bitti',
   'oom.body': 'Kalan parçalar boşlukları doldurmaya yetmiyor. Dert etme, usta da olsa olur.',
-  'oom.spare': 'Yedek levha',
-  'oom.restore': 'Son hurdayı geri al',
+  'oom.spare': 'Video izle: yeni levha al',
   'oom.restart': 'Baştan başla',
 
   'hint.thinking': 'Usta düşünüyor...',
@@ -82,8 +81,13 @@ export const tr = {
   'hint.cuts': 'Altın çizgileri sırayla kes: {n} kesim.',
   'hint.bought': 'İpucu {n} altına alındı.',
   'hint.poor': 'İpucu {n} altın. Birkaç oda daha döşe, altın gelir!',
-  'hint.empty': 'İpucun kalmadı. Günlük hediye yenilerini getirir.',
-  'extraCuts.offer': '+2 kesim (reklam)',
+  'hint.empty': 'İpucun kalmadı. Her ev bitince 1 ipucu kazanırsın.',
+  'extraCuts.offer': '+2 kesim (video)',
+  'extraCuts.title': 'Kesim hakkın bitti',
+  'extraCuts.body': 'Kısa bir video izle, bu levhaya 2 kesim hakkı daha kazan.',
+  'extraCuts.watch': 'Video izle: +2 kesim',
+  'extraCuts.no': 'Hayır, teşekkürler',
+  'extraCuts.got': '+2 kesim hakkı eklendi',
 
   'results.title': 'Oda pırıl pırıl!',
   'results.perfect': 'Mükemmel oturan',
@@ -229,6 +233,7 @@ export const tr = {
   'story.start': 'Başlayalım',
   'house.done': 'Ev tamamlandı!',
   'house.bonus': 'Ev bonusu: +{n} altın',
+  'house.hint': '+{n} ipucu',
 
   'ceremony.title': 'Yeni alet!',
   'ceremony.got': 'Alet çantama koy',

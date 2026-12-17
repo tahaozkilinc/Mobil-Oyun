@@ -8,14 +8,14 @@ import { theme } from './theme';
 export type CutLineTone = keyof ReturnType<typeof theme>['cutLine'];
 
 /**
- * The dashed cut preview, drawn in the active piece's own frame so it sits exactly on the slab.
+ * The cut preview, drawn in the active piece's own frame so it sits exactly on the slab.
  * Width is in world units and converted for the piece's current scale.
  */
 export class CutLine {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, FxMaterial>;
   private key = '';
 
-  constructor(private readonly worldWidth = 0.075) {
+  constructor(private readonly worldWidth = 0.1) {
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), createCutLineMaterial(theme().cutLine.idle));
     this.mesh.renderOrder = 20;
     this.mesh.visible = false;

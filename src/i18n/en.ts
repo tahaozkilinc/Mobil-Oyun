@@ -70,8 +70,7 @@ export const en: Messages = {
 
   'oom.title': 'Out of material',
   'oom.body': 'The pieces left can not fill the gaps. No worries, it happens to masters too.',
-  'oom.spare': 'Spare slab',
-  'oom.restore': 'Restore last scrap',
+  'oom.spare': 'Watch video: new slab',
   'oom.restart': 'Start over',
 
   'hint.thinking': 'The master is thinking...',
@@ -81,8 +80,13 @@ export const en: Messages = {
   'hint.cuts': 'Follow the numbered gold lines: {n} to cut.',
   'hint.bought': 'Hint bought for {n} coins.',
   'hint.poor': 'A hint costs {n} coins. Tile a few more rooms to earn them!',
-  'hint.empty': 'No hints left. The daily gift brings new ones.',
-  'extraCuts.offer': '+2 cuts (ad)',
+  'hint.empty': 'No hints left. You earn 1 for every finished house.',
+  'extraCuts.offer': '+2 cuts (video)',
+  'extraCuts.title': 'Out of cuts',
+  'extraCuts.body': 'Watch a short video to get 2 more cuts on this slab.',
+  'extraCuts.watch': 'Watch video: +2 cuts',
+  'extraCuts.no': 'No, thanks',
+  'extraCuts.got': '+2 cuts added',
 
   'results.title': 'Spotless!',
   'results.perfect': 'Perfect fits',
@@ -229,6 +233,7 @@ export const en: Messages = {
   'story.start': "Let's start",
   'house.done': 'House complete!',
   'house.bonus': 'House bonus: +{n} coins',
+  'house.hint': '+{n} hint',
 
   'ceremony.title': 'New tool!',
   'ceremony.got': 'Into the toolbox',

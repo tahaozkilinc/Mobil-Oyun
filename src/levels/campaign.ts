@@ -26,9 +26,9 @@ const EXTRA_MECHANIC_CHANCE = 0.6;
 const TWO_EXTRA_MECHANICS_FROM_HOUSE = 12;
 const ONE_EXTRA_MECHANIC_FROM_HOUSE = 5;
 /** Spare cuts per slab beyond what the solver needed: generous, so a slip is not the end of a slab. */
-const SLACK_BREATHER = 5;
-const SLACK_DEFAULT = 4;
-const SLACK_EARLY = 5;
+const SLACK_BREATHER = 4;
+const SLACK_DEFAULT = 3;
+const SLACK_EARLY = 4;
 /** Houses that get the early, extra generous cut allowance. */
 const EARLY_HOUSES = 4;
 const SLACK_LIMITED = 2;

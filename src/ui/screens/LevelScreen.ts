@@ -70,6 +70,8 @@ const COACH_BY_LEVEL: Readonly<Record<number, Coach>> = { 1: 'magnet', 2: 'hint'
 type Coach = 'magnet' | 'hint' | 'scrap';
 /** How long the explained button glows after its card closes (ms). */
 const COACH_GLOW_MS = 4000;
+/** Wait for the last cut's pieces to settle before offering more cuts (ms). */
+const CUTS_WINDOW_DELAY_MS = 1100;
 
 const INTRO_ICON: Readonly<Record<Mechanic | ToolId | Tiling | Coach, IconName>> = {
   magnet: 'magnet',
@@ -123,7 +125,9 @@ export class LevelScreen implements Screen {
   private readonly scrapBtn: HTMLButtonElement;
   private readonly hintBtn: HTMLButtonElement;
   /** Every level gives one hint for free. */
-  private freeHint = true;
+  /** Slab the "+2 cuts" window was already shown for, so it pops up once per slab. */
+  private cutsOfferedFor: string | null = null;
+  private cutsOfferTimer = 0;
   private readonly magnetBtn: HTMLButtonElement;
   private readonly startTime = Date.now();
   private disposed = false;
@@ -316,6 +320,7 @@ export class LevelScreen implements Screen {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    window.clearTimeout(this.cutsOfferTimer);
     this.game.dispose();
     this.root.remove();
     document.querySelectorAll('.modal').forEach((m) => m.remove());
@@ -364,20 +369,18 @@ export class LevelScreen implements Screen {
   }
 
   private updateHintBadge(): void {
-    const n = this.app.save.data.hints + (this.freeHint ? 1 : 0);
+    const n = this.app.save.data.hints;
     setBadge(this.hintBtn, n > 0 ? String(n) : this.app.ads.available ? '+' : String(HINT_COIN_PRICE));
   }
 
   /**
-   * The first hint of every level is on the house; after that hints come from the stock, a
+   * Hints are scarce: they come from the stock (one is earned for every finished house), a
    * rewarded ad where ads exist, or a few coins. A hint already on screen is shown again for free.
    */
   private async useHint(): Promise<void> {
     if (this.game.isBusy) return;
     if (!this.game.hintActive) {
-      if (this.freeHint) {
-        this.freeHint = false;
-      } else if (this.app.save.data.hints > 0) {
+      if (this.app.save.data.hints > 0) {
         this.app.save.update((d) => (d.hints -= 1));
       } else if (this.app.ads.available) {
         const outcome = await this.app.ads.showRewarded('hint');
@@ -413,7 +416,10 @@ export class LevelScreen implements Screen {
       );
       this.cutsChip.setAttribute('aria-label', t('hud.cutsLeftLabel', { n: s.cutsLeft }));
       this.cutsChip.classList.toggle('is-low', s.cutsLeft <= 1);
-      if (s.cutsLeft === 0) this.offerExtraCuts();
+      if (s.cutsLeft === 0) {
+        this.offerExtraCuts();
+        this.scheduleCutsWindow();
+      }
     }
     this.queueChip.textContent = s.queue > 0 ? t('hud.queue', { n: s.queue }) : '';
     this.queueChip.classList.toggle('is-hidden', s.queue === 0);
@@ -433,10 +439,50 @@ export class LevelScreen implements Screen {
     });
     offer.addEventListener('click', () => {
       void this.app.ads.showRewarded('extraCuts').then((outcome) => {
-        if (outcome === 'rewarded' && this.game.addCutsToActive()) toast(t('extraCuts.offer'), 'good');
+        if (outcome === 'rewarded' && this.game.addCutsToActive()) toast(t('extraCuts.got'), 'good');
       });
     });
     this.cutsChip.appendChild(offer);
+  }
+
+  /**
+   * Out of cuts on a slab that is still in play: once the last cut has settled, a small window
+   * offers two more cuts for a short video, once per slab.
+   */
+  private scheduleCutsWindow(): void {
+    if (!this.app.ads.available) return;
+    const slab = this.game.activePieceId;
+    if (!slab || slab === this.cutsOfferedFor) return;
+    window.clearTimeout(this.cutsOfferTimer);
+    this.cutsOfferTimer = window.setTimeout(() => {
+      if (this.disposed || this.game.isFinished) return;
+      if (this.game.isBusy || document.querySelector('.modal')) {
+        this.scheduleCutsWindow();
+        return;
+      }
+      const s = this.game.hud;
+      if (s.cutsLeft !== 0 || s.activeIsGlass || this.game.activePieceId !== slab) return;
+      this.cutsOfferedFor = slab;
+      const panel = openPanel({
+        title: t('extraCuts.title'),
+        body: h('p', { text: t('extraCuts.body') }),
+        actions: [
+          button({
+            label: t('extraCuts.watch'),
+            icon: 'ad',
+            tone: 'gold',
+            onClick: () => {
+              void panel.close();
+              void this.app.ads.showRewarded('extraCuts').then((outcome) => {
+                if (outcome === 'rewarded' && this.game.addCutsToActive()) toast(t('extraCuts.got'), 'good');
+              });
+            },
+          }),
+          button({ label: t('extraCuts.no'), tone: 'secondary', onClick: () => void panel.close() }),
+        ],
+        className: 'panel--menu',
+      });
+    }, CUTS_WINDOW_DELAY_MS);
   }
 
   private showLabel(text: string | null, x = 0, y = 0): void {
@@ -607,22 +653,6 @@ export class LevelScreen implements Screen {
             void panel.close();
             void this.app.ads.showRewarded('spareSlab').then((o) => {
               if (o === 'rewarded') void this.game.addSpareSlab();
-              else this.openOutOfMaterial();
-            });
-          },
-        }),
-      );
-    }
-    if (ads && this.game.session.canRestoreScrap) {
-      actions.push(
-        button({
-          label: t('oom.restore'),
-          icon: 'ad',
-          tone: 'secondary',
-          onClick: () => {
-            void panel.close();
-            void this.app.ads.showRewarded('restoreScrap').then((o) => {
-              if (o === 'rewarded') void this.game.restoreScrap();
               else this.openOutOfMaterial();
             });
           },
