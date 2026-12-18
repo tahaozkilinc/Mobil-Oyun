@@ -1,0 +1,12 @@
+node_modules
+dist
+test-results
+playwright-report
+*.log
+.DS_Store
+ios
+# Signing material never goes into git.
+*.jks
+*.keystore
+keystore.properties
+release/

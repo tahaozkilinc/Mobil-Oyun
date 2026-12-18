@@ -1,0 +1,129 @@
+@import '@fontsource/baloo-2/latin-700.css';
+@import '@fontsource/baloo-2/latin-800.css';
+@import '@fontsource/baloo-2/latin-ext-700.css';
+@import '@fontsource/baloo-2/latin-ext-800.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--c-skyBottom, #1f3f7a);
+  color: var(--s-textOnDark, #fff);
+  font-family: var(--font);
+  font-weight: var(--w-bold);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#app {
+  /*
+   * --ui-scale is set from script (src/ui/scale.ts). The interface layers are drawn at that scale,
+   * so the safe-area insets are divided by it: the notch and the system bars stay exactly as large
+   * as the device makes them, whatever the scale.
+   */
+  --ui-scale: 1;
+  --sa-top: calc(env(safe-area-inset-top, 0px) / var(--ui-scale));
+  --sa-right: calc(env(safe-area-inset-right, 0px) / var(--ui-scale));
+  --sa-bottom: calc(env(safe-area-inset-bottom, 0px) / var(--ui-scale));
+  --sa-left: calc(env(safe-area-inset-left, 0px) / var(--ui-scale));
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background:
+    radial-gradient(120% 70% at 50% 18%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 60%),
+    linear-gradient(180deg, var(--c-skyTop) 0%, var(--c-skyBottom) 100%);
+}
+
+/*
+ * Wide screens (desktop browsers, landscape tablets): the game is a portrait game, so it plays in a
+ * centred phone-shaped column over a quiet cobalt tile backdrop instead of stretching edge to edge.
+ * Everything inside #app (canvas, HUD, panels) sizes from the column, not the window.
+ */
+@media (min-aspect-ratio: 4/5) and (min-width: 560px) {
+  body {
+    background-color: #12285a;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.05) 2px, transparent 2px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.05) 2px, transparent 2px),
+      radial-gradient(80% 90% at 50% 40%, #24509a 0%, #12285a 70%);
+    background-size:
+      56px 56px,
+      56px 56px,
+      100% 100%;
+    background-position: center;
+  }
+
+  #app {
+    width: min(100vw, 520px, 62vh);
+    margin-inline: auto;
+    border-radius: 22px;
+    box-shadow:
+      0 0 0 4px rgba(255, 210, 90, 0.85),
+      0 0 0 9px rgba(16, 32, 72, 0.9),
+      0 24px 60px rgba(0, 0, 0, 0.45);
+    inset-block: 14px;
+  }
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.boot-error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px 28px;
+  text-align: center;
+}
+
+.boot-error h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: var(--w-heavy, 800);
+  line-height: 1.1;
+}
+
+.boot-error p {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.45;
+  opacity: 0.92;
+}

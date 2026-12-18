@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AdMob app id. This is Google's public test app id: replace it with the app id from the
+         AdMob console (ca-app-pub-XXXXXXXX~YYYYYYYY) before a release with real ads. -->
+    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
+</resources>
